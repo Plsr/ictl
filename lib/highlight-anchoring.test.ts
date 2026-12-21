@@ -163,6 +163,60 @@ describe("highlight dom", () => {
     const html = "<h2>Title</h2><p>Hello <em>world</em>.</p><pre><code>const n = 1;</code></pre>";
     const { root } = mount(html);
     assert.equal(plainTextFromHtml(html), plainText(root));
+    assert.equal(plainText(root), "Title\nHello world.\nconst n = 1;");
+  });
+
+  it("keeps separators across paragraphs, breaks, lists, and table cells", () => {
+    assert.equal(plainText(mount("<p>Hello</p><p>World</p>").root), "Hello\nWorld");
+    assert.equal(plainText(mount("<p>Hello</p>\n  <p>World</p>").root), "Hello\nWorld");
+    assert.equal(
+      plainText(mount("<p>Line before<br>line after</p>").root),
+      "Line before\nline after",
+    );
+    assert.equal(plainText(mount("<ul><li>One</li><li>Two</li></ul>").root), "One\nTwo");
+    assert.equal(
+      plainText(mount("<table><tr><td>A</td><td>B</td></tr></table>").root),
+      "A\nB",
+    );
+    assert.equal(
+      plainText(mount("<p>Before</p><pre><code>a\nb</code></pre>").root),
+      "Before\na\nb",
+    );
+  });
+
+  it("anchors a selection that crosses a paragraph boundary", () => {
+    const html = "<p>Hello</p><p>World</p>";
+    const { root } = mount(html);
+    const text = plainText(root);
+    const first = root.querySelectorAll("p")[0]?.firstChild;
+    const second = root.querySelectorAll("p")[1]?.firstChild;
+    assert.ok(first);
+    assert.ok(second);
+    assert.equal(domPointToOffset(root, first, 0), 0);
+    assert.equal(domPointToOffset(root, first, 5), 5);
+    assert.equal(domPointToOffset(root, second, 0), 6);
+    assert.equal(domPointToOffset(root, second, 5), 11);
+    assert.equal(text.slice(0, 11), "Hello\nWorld");
+
+    const br = mount("<p>Line before<br>line after</p>");
+    const brText = plainText(br.root);
+    const before = br.root.querySelector("p")?.firstChild;
+    const after = br.root.querySelector("br")?.nextSibling;
+    assert.ok(before);
+    assert.ok(after);
+    const brStart = domPointToOffset(br.root, before, 0);
+    const brEnd = domPointToOffset(br.root, after, after.textContent?.length ?? 0);
+    assert.equal(brText.slice(brStart ?? 0, brEnd ?? 0), "Line before\nline after");
+
+    renderArticleHtml(root, html, [
+      {
+        id: "both",
+        ...anchor("Hello\nWorld", 0, 11),
+      },
+    ]);
+    assert.equal(plainText(root), "Hello\nWorld");
+    assert.equal(textInsideMark(root, "both"), "HelloWorld");
+    assert.ok(root.querySelectorAll("mark[data-highlight-id='both']").length >= 2);
   });
 });
 

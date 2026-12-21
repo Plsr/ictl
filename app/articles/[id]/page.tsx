@@ -4,6 +4,7 @@ import { HighlightsList } from "@/components/HighlightsList";
 import { ReaderActions } from "@/components/ReaderActions";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
+import { safeNextPath } from "@/lib/safe-next-path";
 import type { ArticleStatus, ReaderHighlight } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
 import { format } from "date-fns";
@@ -25,7 +26,8 @@ export default async function ArticlePage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    const nextPath = safeNextPath(`/articles/${encodeURIComponent(id)}`) ?? "/";
+    redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
 
   if (!idIsUuid) {
@@ -143,7 +145,7 @@ export default async function ArticlePage({
               Highlights
             </h2>
             <HighlightsList
-              key={highlights.map((highlight) => `${highlight.id}:${highlight.note ?? ""}`).join("|")}
+              key={article.id}
               highlights={highlights}
               canHighlight={readableHtml !== null}
             />

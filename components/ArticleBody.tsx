@@ -9,7 +9,7 @@ import { contextAround } from "@/lib/highlight-anchoring";
 import { domPointToOffset, plainText, renderArticleHtml } from "@/lib/highlight-dom";
 import type { ReaderHighlight } from "@/types/database";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { useServerAction } from "./useServerAction";
 
 type PopoverPosition = {
@@ -34,7 +34,12 @@ type EditPopover = PopoverPosition & {
 
 type PopoverState = CreatePopover | EditPopover;
 
+type SelectionAnchor =
+  | { kind: "range"; range: Range }
+  | { kind: "element"; element: HTMLElement };
+
 const MOVE_THRESHOLD_PX = 4;
+const SELECTION_SETTLE_MS = 200;
 
 export function ArticleBody({
   articleId,
@@ -48,9 +53,12 @@ export function ArticleBody({
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<SelectionAnchor | null>(null);
+  const modeRef = useRef<PopoverState["mode"] | null>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const pointerMoved = useRef(false);
   const ignoreNextSelection = useRef(false);
+  const selectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
   const { isPending, error, setError, run } = useServerAction();
   const activePopover =
@@ -59,6 +67,48 @@ export function ArticleBody({
       highlights.some((highlight) => highlight.id === popover.highlightId))
       ? popover
       : null;
+  const popoverAnchorKey = activePopover
+    ? activePopover.mode === "edit"
+      ? `edit:${activePopover.highlightId}`
+      : `create:${activePopover.startOffset}:${activePopover.endOffset}`
+    : null;
+
+  const dismissPopover = useCallback((clearSelection: boolean) => {
+    modeRef.current = null;
+    anchorRef.current = null;
+    setPopover(null);
+    if (clearSelection) {
+      window.getSelection()?.removeAllRanges();
+    }
+  }, []);
+
+  const showCreate = useCallback(
+    (draft: CreatePopover, range: Range | null) => {
+      if (modeRef.current === "edit") {
+        return;
+      }
+      const nextRange = range?.cloneRange() ?? null;
+      setPopover((current) => {
+        if (current?.mode === "edit") {
+          return current;
+        }
+        modeRef.current = "create";
+        if (nextRange) {
+          anchorRef.current = { kind: "range", range: nextRange };
+        }
+        if (
+          current?.mode === "create" &&
+          current.startOffset === draft.startOffset &&
+          current.endOffset === draft.endOffset
+        ) {
+          return current;
+        }
+        return draft;
+      });
+      setError(null);
+    },
+    [setError],
+  );
 
   useEffect(() => {
     const root = containerRef.current;
@@ -69,10 +119,67 @@ export function ArticleBody({
   }, [html, highlights]);
 
   useEffect(() => {
+    if (!popoverAnchorKey) {
+      return;
+    }
+
+    let frame = 0;
+    const updatePosition = () => {
+      const rect = anchorClientRect(anchorRef.current);
+      if (!rect) {
+        return;
+      }
+      if (isOutsideViewport(rect)) {
+        if (popoverRef.current?.contains(document.activeElement)) {
+          return;
+        }
+        dismissPopover(false);
+        return;
+      }
+      const next = popoverPosition(rect);
+      setPopover((current) => {
+        if (!current) {
+          return current;
+        }
+        if (current.top === next.top && current.left === next.left && current.width === next.width) {
+          return current;
+        }
+        return { ...current, ...next };
+      });
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updatePosition);
+    };
+
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    document.addEventListener("scroll", schedule, { capture: true, passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("scroll", schedule, { capture: true });
+    };
+  }, [dismissPopover, popoverAnchorKey]);
+
+  useEffect(() => {
     const root = containerRef.current;
     if (!root) {
       return;
     }
+
+    const publishSelection = (point?: { x: number; y: number }) => {
+      const selection = window.getSelection();
+      const draft = readSelection(root, point);
+      if (!draft) {
+        return false;
+      }
+      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+      showCreate(draft, range);
+      return true;
+    };
 
     const onPointerDown = (event: PointerEvent) => {
       pointerStart.current = { x: event.clientX, y: event.clientY };
@@ -105,16 +212,7 @@ export function ArticleBody({
           return;
         }
 
-        const draft = readSelection(root, point);
-        if (draft) {
-          setPopover((current) =>
-            current?.mode === "create" &&
-            current.startOffset === draft.startOffset &&
-            current.endOffset === draft.endOffset
-              ? current
-              : draft,
-          );
-          setError(null);
+        if (publishSelection(point)) {
           return;
         }
 
@@ -126,7 +224,7 @@ export function ArticleBody({
           return;
         }
 
-        setPopover(null);
+        dismissPopover(true);
       });
     };
 
@@ -134,25 +232,26 @@ export function ArticleBody({
       if (event.key !== "Escape") {
         return;
       }
-      setPopover(null);
-      window.getSelection()?.removeAllRanges();
+      dismissPopover(true);
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key !== "Shift" && !event.key.startsWith("Arrow")) {
         return;
       }
-      const draft = readSelection(root);
-      if (draft) {
-        setPopover((current) =>
-          current?.mode === "create" &&
-          current.startOffset === draft.startOffset &&
-          current.endOffset === draft.endOffset
-            ? current
-            : draft,
-        );
-        setError(null);
+      publishSelection();
+    };
+
+    const onSelectionChange = () => {
+      if (selectionTimer.current) {
+        clearTimeout(selectionTimer.current);
       }
+      selectionTimer.current = setTimeout(() => {
+        if (ignoreNextSelection.current || modeRef.current === "edit") {
+          return;
+        }
+        publishSelection();
+      }, SELECTION_SETTLE_MS);
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -160,14 +259,19 @@ export function ArticleBody({
     document.addEventListener("pointerup", onPointerUp);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("keyup", onKeyUp);
+    document.addEventListener("selectionchange", onSelectionChange);
     return () => {
+      if (selectionTimer.current) {
+        clearTimeout(selectionTimer.current);
+      }
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("keyup", onKeyUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
     };
-  }, [setError]);
+  }, [dismissPopover, showCreate]);
 
   const editing =
     activePopover?.mode === "edit"
@@ -184,7 +288,7 @@ export function ArticleBody({
     }
     const mark = target.closest("mark[data-highlight-id]");
     const root = containerRef.current;
-    if (!mark || !root?.contains(mark)) {
+    if (!mark || !(mark instanceof HTMLElement) || !root?.contains(mark)) {
       return;
     }
 
@@ -197,6 +301,8 @@ export function ArticleBody({
 
     ignoreNextSelection.current = true;
     window.getSelection()?.removeAllRanges();
+    modeRef.current = "edit";
+    anchorRef.current = { kind: "element", element: mark };
     setError(null);
     setPopover({
       mode: "edit",
@@ -206,8 +312,7 @@ export function ArticleBody({
   };
 
   const close = () => {
-    setPopover(null);
-    window.getSelection()?.removeAllRanges();
+    dismissPopover(true);
   };
 
   const save = (note: string) => {
@@ -229,8 +334,7 @@ export function ArticleBody({
             suffix: draft.suffix,
           }),
         () => {
-          setPopover(null);
-          window.getSelection()?.removeAllRanges();
+          dismissPopover(true);
           router.refresh();
         },
       );
@@ -241,7 +345,7 @@ export function ArticleBody({
     run(
       () => updateHighlightNote({ highlightId, note }),
       () => {
-        setPopover(null);
+        dismissPopover(false);
         router.refresh();
       },
     );
@@ -255,7 +359,7 @@ export function ArticleBody({
     run(
       () => deleteHighlight({ highlightId }),
       () => {
-        setPopover(null);
+        dismissPopover(false);
         router.refresh();
       },
     );
@@ -263,16 +367,9 @@ export function ArticleBody({
 
   return (
     <>
-      {/* html is sanitized with sanitizeArticleHtml before it reaches this
-          component. React does not reconcile these children; the effect below
-          rebuilds them from that string whenever highlights change. */}
-      <div
-        ref={containerRef}
-        className="article-prose reader-serif"
-        onClick={onClick}
-        suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      {/* Sanitized HTML is written here by the effect. React must not own the
+          children, or a later render would erase the highlight marks. */}
+      <div ref={containerRef} className="article-prose reader-serif" onClick={onClick} />
       {activePopover && (activePopover.mode === "create" || editing) ? (
         <div
           ref={popoverRef}
@@ -336,7 +433,7 @@ function HighlightPopover({
         onSubmit(note);
       }}
     >
-      <blockquote className="reader-serif max-h-24 overflow-hidden text-sm leading-relaxed">
+      <blockquote className="reader-serif max-h-24 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">
         {quote}
       </blockquote>
       <label className="sr-only" htmlFor={inputId}>
@@ -441,6 +538,35 @@ function readSelection(
     suffix: context.suffix,
     ...popoverPosition(anchor),
   };
+}
+
+function anchorClientRect(anchor: SelectionAnchor | null): DOMRect | null {
+  if (!anchor) {
+    return null;
+  }
+  if (anchor.kind === "element") {
+    if (!anchor.element.isConnected) {
+      return null;
+    }
+    return anchor.element.getBoundingClientRect();
+  }
+  if (!anchor.range.startContainer.isConnected) {
+    return null;
+  }
+  const rect = anchor.range.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0 && rect.top === 0 && rect.left === 0) {
+    return null;
+  }
+  return rect;
+}
+
+function isOutsideViewport(rect: DOMRect): boolean {
+  return (
+    rect.bottom <= 0 ||
+    rect.top >= window.innerHeight ||
+    rect.right <= 0 ||
+    rect.left >= window.innerWidth
+  );
 }
 
 function popoverPosition(rect: DOMRect): PopoverPosition {

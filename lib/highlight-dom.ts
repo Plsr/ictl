@@ -6,14 +6,66 @@ import {
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
 
+const BLOCK_TAGS = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "CAPTION",
+  "DD",
+  "DIV",
+  "DL",
+  "DT",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TR",
+  "UL",
+]);
+
 export type HighlightMark = AnchoredHighlight & {
   id: string;
 };
 
+type TextSpan = {
+  node: Text;
+  start: number;
+  length: number;
+};
+
+type WalkState = {
+  text: string;
+  spans: TextSpan[];
+  inPre: boolean;
+  found: number | null;
+};
+
 /**
  * Replace the container contents with sanitized HTML, then wrap highlight
- * ranges. The container must be a DOM node React does not reconcile children
- * for. On failure the clean HTML is restored and no error is thrown.
+ * ranges. Callers must leave this container's children unowned by React so a
+ * later render cannot wipe the marks. On failure the clean HTML is restored
+ * and no error is thrown.
  */
 export function renderArticleHtml(
   root: HTMLElement,
@@ -29,18 +81,7 @@ export function renderArticleHtml(
 }
 
 export function plainText(root: Node): string {
-  let text = "";
-  const visit = (node: Node) => {
-    if (node.nodeType === TEXT_NODE) {
-      text += node.textContent ?? "";
-      return;
-    }
-    for (const child of Array.from(node.childNodes)) {
-      visit(child);
-    }
-  };
-  visit(root);
-  return text;
+  return walk(root, null).text;
 }
 
 export function domPointToOffset(
@@ -51,78 +92,7 @@ export function domPointToOffset(
   if (!root.contains(container)) {
     return null;
   }
-
-  if (container.nodeType === TEXT_NODE) {
-    const text = container.textContent ?? "";
-    let count = 0;
-    let found = false;
-    visitTextNodes(root, (node) => {
-      if (found) {
-        return;
-      }
-      if (node === container) {
-        const clamped = clamp(offset, 0, text.length);
-        count += clamped;
-        found = true;
-        return;
-      }
-      count += node.textContent?.length ?? 0;
-    });
-    return found ? count : null;
-  }
-
-  if (container.nodeType !== ELEMENT_NODE) {
-    return null;
-  }
-
-  const children = container.childNodes;
-  const index = clamp(offset, 0, children.length);
-  const boundary = children[index] ?? null;
-
-  if (!boundary) {
-    let count = 0;
-    let finished = false;
-    const visit = (node: Node): boolean => {
-      if (node === container) {
-        count += plainText(container).length;
-        finished = true;
-        return true;
-      }
-      if (node.nodeType === TEXT_NODE) {
-        count += node.textContent?.length ?? 0;
-        return false;
-      }
-      for (const child of Array.from(node.childNodes)) {
-        if (visit(child)) {
-          return true;
-        }
-      }
-      return false;
-    };
-    visit(root);
-    return finished ? count : null;
-  }
-
-  let count = 0;
-  let reached = false;
-  const visitUntil = (node: Node): boolean => {
-    if (node === boundary) {
-      reached = true;
-      return true;
-    }
-    if (node.nodeType === TEXT_NODE) {
-      count += node.textContent?.length ?? 0;
-      return false;
-    }
-    for (const child of Array.from(node.childNodes)) {
-      if (visitUntil(child)) {
-        return true;
-      }
-    }
-    return false;
-  };
-  visitUntil(root);
-  return reached ? count : null;
+  return walk(root, { container, offset }).found;
 }
 
 export function applyHighlights(
@@ -168,28 +138,132 @@ function collectSlices(
   end: number,
 ): Array<{ node: Text; start: number; end: number }> {
   const slices: Array<{ node: Text; start: number; end: number }> = [];
-  let cursor = 0;
-
-  visitTextNodes(root, (node) => {
-    if (cursor >= end) {
-      return;
-    }
-    const length = node.textContent?.length ?? 0;
-    const nodeStart = cursor;
-    const nodeEnd = cursor + length;
-    const sliceStart = Math.max(start, nodeStart);
-    const sliceEnd = Math.min(end, nodeEnd);
+  for (const span of walk(root, null).spans) {
+    const spanEnd = span.start + span.length;
+    const sliceStart = Math.max(start, span.start);
+    const sliceEnd = Math.min(end, spanEnd);
     if (sliceStart < sliceEnd) {
       slices.push({
-        node,
-        start: sliceStart - nodeStart,
-        end: sliceEnd - nodeStart,
+        node: span.node,
+        start: sliceStart - span.start,
+        end: sliceEnd - span.start,
       });
     }
-    cursor = nodeEnd;
-  });
-
+  }
   return slices;
+}
+
+function walk(
+  root: Node,
+  target: { container: Node; offset: number } | null,
+): WalkState {
+  const state: WalkState = { text: "", spans: [], inPre: false, found: null };
+  traverse(root, state, target);
+  return state;
+}
+
+function traverse(
+  node: Node,
+  state: WalkState,
+  target: { container: Node; offset: number } | null,
+): boolean {
+  if (state.found !== null) {
+    return true;
+  }
+
+  if (node.nodeType === TEXT_NODE) {
+    const value = node.textContent ?? "";
+    // Newlines between blocks are source formatting. The block boundary below
+    // contributes the one separator, so the quote does not gain a blank line.
+    const sourceBreak = !state.inPre && value.includes("\n") && /^\s+$/.test(value);
+    if (sourceBreak) {
+      if (target && node === target.container) {
+        ensureNewline(state);
+        state.found = state.text.length;
+        return true;
+      }
+      return false;
+    }
+    if (target && node === target.container) {
+      state.found = state.text.length + clamp(target.offset, 0, value.length);
+      return true;
+    }
+    if (value.length > 0) {
+      state.spans.push({
+        node: node as Text,
+        start: state.text.length,
+        length: value.length,
+      });
+      state.text += value;
+    }
+    return false;
+  }
+
+  if (node.nodeType !== ELEMENT_NODE) {
+    return false;
+  }
+
+  const element = node as Element;
+  if (element.tagName === "BR") {
+    if (target && node === target.container) {
+      state.found = state.text.length + (target.offset > 0 ? 1 : 0);
+      return true;
+    }
+    state.text += "\n";
+    return false;
+  }
+
+  const wasPre = state.inPre;
+  const block = !state.inPre && BLOCK_TAGS.has(element.tagName);
+  if (block) {
+    ensureNewline(state);
+  }
+  if (element.tagName === "PRE") {
+    state.inPre = true;
+  }
+
+  if (target && node === target.container) {
+    const children = Array.from(element.childNodes);
+    const index = clamp(target.offset, 0, children.length);
+    for (let childIndex = 0; childIndex < index; childIndex += 1) {
+      const child = children[childIndex];
+      if (child && traverse(child, state, target)) {
+        state.inPre = wasPre;
+        return true;
+      }
+    }
+    const next = children[index];
+    if (next?.nodeType === ELEMENT_NODE) {
+      const nextElement = next as Element;
+      if (
+        nextElement.tagName !== "BR" &&
+        !state.inPre &&
+        BLOCK_TAGS.has(nextElement.tagName)
+      ) {
+        ensureNewline(state);
+      }
+    }
+    state.found = state.text.length;
+    state.inPre = wasPre;
+    return true;
+  }
+
+  for (const child of Array.from(element.childNodes)) {
+    if (traverse(child, state, target)) {
+      state.inPre = wasPre;
+      return true;
+    }
+  }
+
+  state.inPre = wasPre;
+  return false;
+}
+
+function ensureNewline(state: WalkState) {
+  if (state.text.length === 0 || /[^\S\n]*\n[^\S\n]*$/.test(state.text)) {
+    return;
+  }
+  state.text += "\n";
 }
 
 function wrapTextSlice(node: Text, start: number, end: number, highlightId: string): void {
@@ -250,19 +324,6 @@ function splitTextNode(node: Text, offset: number): Text | null {
   const after = documentRef.createTextNode(value.slice(offset));
   parent.insertBefore(after, node.nextSibling);
   return after;
-}
-
-function visitTextNodes(root: Node, visit: (node: Text) => void): void {
-  const walk = (node: Node) => {
-    if (node.nodeType === TEXT_NODE) {
-      visit(node as Text);
-      return;
-    }
-    for (const child of Array.from(node.childNodes)) {
-      walk(child);
-    }
-  };
-  walk(root);
 }
 
 function clamp(value: number, min: number, max: number): number {

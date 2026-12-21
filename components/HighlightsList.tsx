@@ -18,16 +18,22 @@ export function HighlightsList({
   const router = useRouter();
   const { isPending, error, run } = useServerAction();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const activeEditId = highlights.some((highlight) => highlight.id === editingId)
+    ? editingId
+    : null;
 
   const startEdit = (highlight: ReaderHighlight) => {
     setEditingId(highlight.id);
-    setDraft(highlight.note ?? "");
+    setDrafts((current) => ({
+      ...current,
+      [highlight.id]: current[highlight.id] ?? highlight.note ?? "",
+    }));
   };
 
   const saveNote = (highlightId: string) => {
     run(
-      () => updateHighlightNote({ highlightId, note: draft }),
+      () => updateHighlightNote({ highlightId, note: drafts[highlightId] ?? "" }),
       () => {
         setEditingId(null);
         router.refresh();
@@ -58,13 +64,14 @@ export function HighlightsList({
       ) : (
         <ul className="flex flex-col gap-4">
           {highlights.map((highlight) => {
-            const editing = editingId === highlight.id;
+            const editing = activeEditId === highlight.id;
+            const draft = drafts[highlight.id] ?? highlight.note ?? "";
             return (
               <li
                 key={highlight.id}
                 className="border-l-2 border-foreground/20 pl-3"
               >
-                <blockquote className="reader-serif text-base leading-relaxed">
+                <blockquote className="reader-serif text-base leading-relaxed break-words whitespace-pre-wrap">
                   {highlight.quote}
                 </blockquote>
                 {editing ? (
@@ -81,7 +88,12 @@ export function HighlightsList({
                     <input
                       id={`highlight-note-${highlight.id}`}
                       value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
+                      onChange={(event) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [highlight.id]: event.target.value,
+                        }))
+                      }
                       maxLength={NOTE_MAX}
                       disabled={isPending}
                       placeholder="Optional note"

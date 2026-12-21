@@ -1,3 +1,4 @@
+import { safeNextPath } from "@/lib/safe-next-path";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
@@ -6,15 +7,17 @@ import { redirect } from "next/navigation";
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ message?: string }>;
+  searchParams: Promise<{ message?: string; next?: string }>;
 }) {
-  const { message } = await searchParams;
+  const { message, next } = await searchParams;
+  const nextPath = safeNextPath(next);
 
   const signIn = async (formData: FormData) => {
     "use server";
 
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
+    const destination = destinationFromForm(formData);
     const supabase = await createClient();
 
     const { error } = await supabase.auth.signInWithPassword({
@@ -23,10 +26,10 @@ export default async function Login({
     });
 
     if (error) {
-      return redirect("/login?message=Could not authenticate user");
+      return redirect(loginPath("Could not authenticate user", destination));
     }
 
-    return redirect("/");
+    return redirect(destination);
   };
 
   const signUp = async (formData: FormData) => {
@@ -35,21 +38,28 @@ export default async function Login({
     const origin = (await headers()).get("origin");
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
+    const destination = destinationFromForm(formData);
     const supabase = await createClient();
+    let emailRedirectTo = `${origin}/auth/callback`;
+    if (origin && destination !== "/") {
+      const callback = new URL("/auth/callback", origin);
+      callback.searchParams.set("next", destination);
+      emailRedirectTo = callback.toString();
+    }
 
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${origin}/auth/callback`,
+        emailRedirectTo,
       },
     });
 
     if (error) {
-      return redirect("/login?message=Could not authenticate user");
+      return redirect(loginPath("Could not authenticate user", destination));
     }
 
-    return redirect("/login?message=Check email to continue sign in process");
+    return redirect(loginPath("Check email to continue sign in process", destination));
   };
 
   return (
@@ -98,6 +108,7 @@ export default async function Login({
           placeholder="••••••••"
           required
         />
+        {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
         <button className="bg-green-700 rounded-md px-4 py-2 text-foreground mb-2">
           Sign In
         </button>
@@ -115,4 +126,17 @@ export default async function Login({
       </form>
     </div>
   );
+}
+
+function destinationFromForm(formData: FormData): string {
+  const rawNext = formData.get("next");
+  return safeNextPath(typeof rawNext === "string" ? rawNext : null) ?? "/";
+}
+
+function loginPath(message: string, nextPath: string): string {
+  const params = new URLSearchParams({ message });
+  if (nextPath !== "/") {
+    params.set("next", nextPath);
+  }
+  return `/login?${params.toString()}`;
 }
