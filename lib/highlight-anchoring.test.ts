@@ -301,6 +301,22 @@ describe("highlight dom", () => {
     assert.equal(text.slice(domPointToOffset(root, root, 1, "start") ?? 0), "Two");
   });
 
+  it("starts a parent boundary on the following block text", () => {
+    const { root } = mount("Inline<p>Two</p>");
+    const paragraph = root.querySelector("p");
+    assert.ok(paragraph);
+    const text = plainText(root);
+    assert.equal(text, "Inline\nTwo");
+    const range = new DomPointRange();
+    range.setStart(root, 1);
+    range.setEnd(paragraph, 1);
+    assert.ok(range.startContainer);
+    assert.ok(range.endContainer);
+    const start = domPointToOffset(root, range.startContainer, range.startOffset, "start");
+    const end = domPointToOffset(root, range.endContainer, range.endOffset, "end");
+    assert.equal(text.slice(start ?? 0, end ?? 0), "Two");
+  });
+
   it("separates blocks with a single newline when the container also has a link", () => {
     const html = '<div><a href="#">top</a>\n<p>One</p>\n<p>Two</p></div>';
     const { root } = mount(html);
@@ -309,6 +325,23 @@ describe("highlight dom", () => {
     assert.equal(text.slice(text.indexOf("One"), text.indexOf("Two") + 3), "One\nTwo");
   });
 });
+
+class DomPointRange {
+  startContainer: Node | null = null;
+  startOffset = 0;
+  endContainer: Node | null = null;
+  endOffset = 0;
+
+  setStart(container: Node, offset: number) {
+    this.startContainer = container;
+    this.startOffset = offset;
+  }
+
+  setEnd(container: Node, offset: number) {
+    this.endContainer = container;
+    this.endOffset = offset;
+  }
+}
 
 function mount(html: string): { root: HTMLElement } {
   const { document } = parseHTML(`<div id="root"></div>`);

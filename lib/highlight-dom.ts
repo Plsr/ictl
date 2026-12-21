@@ -59,6 +59,7 @@ type WalkState = {
   spans: TextSpan[];
   pendingBlockBreak: boolean;
   found: number | null;
+  captureNextTextStart: boolean;
 };
 
 /**
@@ -163,6 +164,7 @@ function walk(
     spans: [],
     pendingBlockBreak: false,
     found: null,
+    captureNextTextStart: false,
   };
   traverse(root, state, target);
   return state;
@@ -182,6 +184,11 @@ function traverse(
     if (target && node === target.container) {
       separateFromPreviousBlock(state, value);
       state.found = state.text.length + clamp(target.offset, 0, value.length);
+      return true;
+    }
+    if (state.captureNextTextStart && value.length > 0) {
+      separateFromPreviousBlock(state, value);
+      state.found = state.text.length;
       return true;
     }
     emitText(state, node as Text, value);
@@ -217,9 +224,16 @@ function traverse(
         return true;
       }
     }
-    if (target.bias === "start") {
-      const nextText = firstNonEmptyTextFrom(element, index);
-      separateFromPreviousBlock(state, nextText ?? "");
+    if (target.bias === "end") {
+      state.found = state.text.length;
+      return true;
+    }
+    state.captureNextTextStart = true;
+    for (let childIndex = index; childIndex < children.length; childIndex += 1) {
+      const child = children[childIndex];
+      if (child && traverse(child, state, target)) {
+        return true;
+      }
     }
     state.found = state.text.length;
     return true;
@@ -255,38 +269,6 @@ function separateFromPreviousBlock(state: WalkState, value: string) {
     state.text += "\n";
   }
   state.pendingBlockBreak = false;
-}
-
-function firstNonEmptyTextFrom(element: Element, childIndex: number): string | null {
-  const children = element.childNodes;
-  for (let index = childIndex; index < children.length; index += 1) {
-    const child = children[index];
-    if (!child) {
-      continue;
-    }
-    const value = firstNonEmptyTextIn(child);
-    if (value !== null) {
-      return value;
-    }
-  }
-  return null;
-}
-
-function firstNonEmptyTextIn(node: Node): string | null {
-  if (node.nodeType === TEXT_NODE) {
-    const value = textData(node as Text);
-    return value.length > 0 ? value : null;
-  }
-  if (node.nodeType !== ELEMENT_NODE || (node as Element).tagName === "BR") {
-    return null;
-  }
-  for (const child of Array.from(node.childNodes)) {
-    const value = firstNonEmptyTextIn(child);
-    if (value !== null) {
-      return value;
-    }
-  }
-  return null;
 }
 
 function emitText(state: WalkState, node: Text, value: string) {
