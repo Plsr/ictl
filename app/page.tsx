@@ -1,9 +1,6 @@
 import AuthButton from "../components/AuthButton";
 import { createClient } from "@/utils/supabase/server";
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs";
-import { cookies } from "next/headers";
 import { CreateResourceForm } from "@/components/CreateResourceForm";
-import { Database } from "@/types/supabase";
 import { ResourceListItem } from "@/components/ResourceListItem";
 import React from "react";
 import { AddNewResourceButton } from "@/components/AddNewResourceButton";
@@ -12,10 +9,7 @@ import Link from "next/link";
 type TypeFilterParams = "article" | "video" | "all";
 
 const getData = async (filterByType: TypeFilterParams) => {
-  const cookieStore = cookies();
-  const supabase = createServerComponentClient<Database>({
-    cookies: () => cookieStore,
-  });
+  const supabase = await createClient();
 
   let query = supabase.from("resource").select("*").eq("consumed", false);
 
@@ -31,25 +25,25 @@ const getData = async (filterByType: TypeFilterParams) => {
 export default async function Index({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const showModal = Object.hasOwn(searchParams, "showAddModal");
-  const resourceTypeFilter = (searchParams["filterType"] ||
+  const resolvedSearchParams = await searchParams;
+  const showModal = Object.hasOwn(resolvedSearchParams, "showAddModal");
+  const resourceTypeFilter = (resolvedSearchParams["filterType"] ||
     "all") as TypeFilterParams;
-  const cookieStore = cookies();
 
-  const canInitSupabaseClient = () => {
+  const canInitSupabaseClient = async () => {
     // This function is just for the interactive tutorial.
     // Feel free to remove it once you have Supabase connected.
     try {
-      createClient(cookieStore);
+      await createClient();
       return true;
-    } catch (e) {
+    } catch {
       return false;
     }
   };
 
-  const isSupabaseConnected = canInitSupabaseClient();
+  const isSupabaseConnected = await canInitSupabaseClient();
 
   const data = await getData(resourceTypeFilter);
 

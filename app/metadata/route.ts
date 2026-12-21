@@ -1,9 +1,15 @@
 import urlMetadata from "url-metadata";
 
 export async function POST(request: Request) {
-  const requestBody = await request.json();
+  const requestBody: unknown = await request.json();
 
-  if (!requestBody.urlCandidate) {
+  if (
+    typeof requestBody !== "object" ||
+    requestBody === null ||
+    !("urlCandidate" in requestBody) ||
+    typeof requestBody.urlCandidate !== "string" ||
+    !requestBody.urlCandidate
+  ) {
     return new Response(null, { status: 422 });
   }
 
