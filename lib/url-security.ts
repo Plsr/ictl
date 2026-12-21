@@ -563,7 +563,7 @@ async function decompressOne(
         deadline
       );
     } catch (error) {
-      if (error instanceof ArticleFetchError || !isDeflateFormatError(error)) {
+      if (error instanceof ArticleFetchError) {
         throw error;
       }
       return decompressLimited(
@@ -659,14 +659,6 @@ function toDecompressError(error: Error): Error {
   }
 
   return error;
-}
-
-function isDeflateFormatError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    (error.code === "Z_DATA_ERROR" || error.code === "ERR_INVALID_ARG_TYPE")
-  );
 }
 
 export function isBlockedIpAddress(address: string): boolean {
