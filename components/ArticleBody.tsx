@@ -536,8 +536,8 @@ function readSelection(
     return null;
   }
 
-  const start = domPointToOffset(root, range.startContainer, range.startOffset);
-  const end = domPointToOffset(root, range.endContainer, range.endOffset);
+  const start = domPointToOffset(root, range.startContainer, range.startOffset, "start");
+  const end = domPointToOffset(root, range.endContainer, range.endOffset, "end");
   if (start === null || end === null || start === end) {
     return null;
   }

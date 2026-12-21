@@ -261,6 +261,46 @@ describe("highlight dom", () => {
     assert.equal(plainText(mount("<p>One</p>Inline text").root), "One\nInline text");
   });
 
+  it("keeps the block separator when a highlight splits leading spaces", () => {
+    const html = "<p>One</p><p>  Two</p>";
+    const { root } = mount(html);
+    const before = plainText(root);
+    assert.equal(before, "One\n  Two");
+    const two = before.indexOf("Two");
+    renderArticleHtml(root, html, [
+      { id: "two", ...anchor("Two", two, two + "Two".length) },
+    ]);
+    assert.equal(plainText(root), before);
+    assert.equal(textInsideMark(root, "two"), "Two");
+  });
+
+  it("counts block separators at element boundaries", () => {
+    const html = "<p>One</p><p>Two</p>";
+    const { root } = mount(html);
+    const text = plainText(root);
+    assert.equal(text, "One\nTwo");
+    const paragraphs = root.querySelectorAll("p");
+    const first = paragraphs[0];
+    const second = paragraphs[1];
+    const firstText = first?.firstChild;
+    const secondText = second?.firstChild;
+    assert.ok(first);
+    assert.ok(second);
+    assert.ok(firstText);
+    assert.ok(secondText);
+    assert.equal(domPointToOffset(root, second, 0, "start"), 4);
+    assert.equal(domPointToOffset(root, secondText, 0), 4);
+    assert.equal(domPointToOffset(root, first, 1, "end"), 3);
+    assert.equal(domPointToOffset(root, firstText, 3), 3);
+    assert.equal(domPointToOffset(root, root, 1, "start"), 4);
+    assert.equal(domPointToOffset(root, root, 1, "end"), 3);
+    const start = domPointToOffset(root, second, 0, "start") ?? 0;
+    const end = domPointToOffset(root, second, 1, "end") ?? 0;
+    assert.equal(text.slice(start, end), "Two");
+    assert.equal(text.slice(0, domPointToOffset(root, root, 1, "end") ?? 0), "One");
+    assert.equal(text.slice(domPointToOffset(root, root, 1, "start") ?? 0), "Two");
+  });
+
   it("separates blocks with a single newline when the container also has a link", () => {
     const html = '<div><a href="#">top</a>\n<p>One</p>\n<p>Two</p></div>';
     const { root } = mount(html);

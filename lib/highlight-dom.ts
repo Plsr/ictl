@@ -88,11 +88,12 @@ export function domPointToOffset(
   root: Node,
   container: Node,
   offset: number,
+  bias: "start" | "end" = "end",
 ): number | null {
   if (!root.contains(container)) {
     return null;
   }
-  return walk(root, { container, offset }).found;
+  return walk(root, { container, offset, bias }).found;
 }
 
 export function applyHighlights(
@@ -155,7 +156,7 @@ function collectSlices(
 
 function walk(
   root: Node,
-  target: { container: Node; offset: number } | null,
+  target: { container: Node; offset: number; bias: "start" | "end" } | null,
 ): WalkState {
   const state: WalkState = {
     text: "",
@@ -170,7 +171,7 @@ function walk(
 function traverse(
   node: Node,
   state: WalkState,
-  target: { container: Node; offset: number } | null,
+  target: { container: Node; offset: number; bias: "start" | "end" } | null,
 ): boolean {
   if (state.found !== null) {
     return true;
@@ -216,6 +217,10 @@ function traverse(
         return true;
       }
     }
+    if (target.bias === "start") {
+      const nextText = firstNonEmptyTextFrom(element, index);
+      separateFromPreviousBlock(state, nextText ?? "");
+    }
     state.found = state.text.length;
     return true;
   }
@@ -246,11 +251,42 @@ function separateFromPreviousBlock(state: WalkState, value: string) {
   if (!state.pendingBlockBreak || value.length === 0) {
     return;
   }
-  const whitespaceOnly = /^\s+$/.test(value);
-  if (!state.text.endsWith("\n") && !value.startsWith("\n") && !whitespaceOnly) {
+  if (!state.text.endsWith("\n") && !value.startsWith("\n")) {
     state.text += "\n";
   }
   state.pendingBlockBreak = false;
+}
+
+function firstNonEmptyTextFrom(element: Element, childIndex: number): string | null {
+  const children = element.childNodes;
+  for (let index = childIndex; index < children.length; index += 1) {
+    const child = children[index];
+    if (!child) {
+      continue;
+    }
+    const value = firstNonEmptyTextIn(child);
+    if (value !== null) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function firstNonEmptyTextIn(node: Node): string | null {
+  if (node.nodeType === TEXT_NODE) {
+    const value = textData(node as Text);
+    return value.length > 0 ? value : null;
+  }
+  if (node.nodeType !== ELEMENT_NODE || (node as Element).tagName === "BR") {
+    return null;
+  }
+  for (const child of Array.from(node.childNodes)) {
+    const value = firstNonEmptyTextIn(child);
+    if (value !== null) {
+      return value;
+    }
+  }
+  return null;
 }
 
 function emitText(state: WalkState, node: Text, value: string) {
