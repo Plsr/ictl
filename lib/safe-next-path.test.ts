@@ -11,11 +11,26 @@ describe("safeNextPath", () => {
     assert.equal(safeNextPath("/articles/id?x=1#top"), "/articles/id?x=1#top");
   });
 
+  it("keeps archive searches whose query contains a URL", () => {
+    assert.equal(
+      safeNextPath("/archive?q=https%3A%2F%2Fexample.com"),
+      "/archive?q=https%3A%2F%2Fexample.com",
+    );
+    assert.equal(
+      safeNextPath("/archive?q=https://example.com"),
+      "/archive?q=https://example.com",
+    );
+  });
+
   it("rejects absolute, protocol-relative, and backslash redirects", () => {
     assert.equal(safeNextPath("https://evil.example/phish"), null);
+    assert.equal(safeNextPath("https://evil.com"), null);
     assert.equal(safeNextPath("//evil.example"), null);
+    assert.equal(safeNextPath("//evil.com"), null);
     assert.equal(safeNextPath("/\\evil.example"), null);
+    assert.equal(safeNextPath("/\\evil.com"), null);
     assert.equal(safeNextPath("/%2F%2Fevil.example"), null);
+    assert.equal(safeNextPath("/%2f/evil.com"), null);
     assert.equal(safeNextPath("/%5Cevil.example"), null);
     assert.equal(safeNextPath("/%0A/evil.example"), null);
     assert.equal(safeNextPath("articles/id"), null);

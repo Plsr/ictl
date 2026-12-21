@@ -13,6 +13,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import React from "react";
 
+const PAGE_SIZE = 1000;
+
+type ArchiveArticleRow = Omit<ArchiveArticle, "highlights">;
+type ArchiveHighlightRow = ArchiveHighlight & {
+  article_id: string;
+};
+
 export default async function ArchivePage({
   searchParams,
 }: {
@@ -73,28 +80,35 @@ export default async function ArchivePage({
 const getArchive = async (userId: string): Promise<ArchiveArticle[]> => {
   const supabase = await createClient();
 
-  const [articlesResult, highlightsResult] = await Promise.all([
-    supabase
-      .from("articles")
-      .select("id, url, title, site_name, notes, created_at, read_at")
-      .eq("user_id", userId)
-      .eq("status", "archived")
-      .order("read_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("highlights")
-      .select("id, article_id, quote, note, start_offset, created_at")
-      .eq("user_id", userId)
-      .order("start_offset", { ascending: true })
-      .order("created_at", { ascending: true }),
+  const [articles, highlights] = await Promise.all([
+    fetchAllPages<ArchiveArticleRow>((from, to) =>
+      supabase
+        .from("articles")
+        .select("id, url, title, site_name, notes, created_at, read_at")
+        .eq("user_id", userId)
+        .eq("status", "archived")
+        .order("read_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages<ArchiveHighlightRow>((from, to) =>
+      supabase
+        .from("highlights")
+        .select(
+          "id, article_id, quote, note, start_offset, end_offset, created_at, articles!inner(status)",
+        )
+        .eq("user_id", userId)
+        .eq("articles.status", "archived")
+        .order("start_offset", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
-  if (articlesResult.error || highlightsResult.error) {
-    throw new Error("Could not load your archive.");
-  }
-
   const highlightsByArticle = new Map<string, ArchiveHighlight[]>();
-  for (const highlight of highlightsResult.data ?? []) {
+  for (const highlight of highlights) {
     const current = highlightsByArticle.get(highlight.article_id) ?? [];
     current.push({
       id: highlight.id,
@@ -104,8 +118,30 @@ const getArchive = async (userId: string): Promise<ArchiveArticle[]> => {
     highlightsByArticle.set(highlight.article_id, current);
   }
 
-  return (articlesResult.data ?? []).map((article) => ({
+  return articles.map((article) => ({
     ...article,
     highlights: highlightsByArticle.get(article.id) ?? [],
   }));
 };
+
+async function fetchAllPages<T>(
+  loadPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await loadPage(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      throw new Error("Could not load your archive.");
+    }
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) {
+      return rows;
+    }
+  }
+}

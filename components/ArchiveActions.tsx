@@ -7,7 +7,7 @@ import { useServerAction } from "./useServerAction";
 
 export function ArchiveActions({ articleId }: { articleId: string }) {
   const router = useRouter();
-  const { isPending, error, run } = useServerAction();
+  const { isPending, error, setError, run } = useServerAction();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const moveToQueue = () => {
@@ -52,7 +52,10 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
             </button>
             <button
               type="button"
-              onClick={() => setConfirmingDelete(false)}
+              onClick={() => {
+                setConfirmingDelete(false);
+                setError(null);
+              }}
               disabled={isPending}
               className="rounded-md py-1 text-sm hover:bg-btn-background disabled:opacity-60"
             >

@@ -15,7 +15,7 @@ export function ArchiveNoteEditor({
   notes: string | null;
 }) {
   const router = useRouter();
-  const { isPending, error, run } = useServerAction();
+  const { isPending, error, setError, run } = useServerAction();
   const saved = notes ?? "";
   const [editing, setEditing] = useState(false);
   const [committed, setCommitted] = useState(saved);
@@ -38,6 +38,7 @@ export function ArchiveNoteEditor({
   const closeEditor = () => {
     setEditing(false);
     setDraft(committed);
+    setError(null);
   };
 
   const save = () => {
@@ -63,6 +64,7 @@ export function ArchiveNoteEditor({
           type="button"
           onClick={() => {
             setDraft(committed);
+            setError(null);
             setEditing(true);
           }}
           className="self-start rounded-md py-1 text-sm text-slate-600 hover:bg-btn-background"
