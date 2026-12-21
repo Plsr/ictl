@@ -175,7 +175,7 @@ function traverse(
     const value = node.textContent ?? "";
     // Newlines between blocks are source formatting. The block boundary below
     // contributes the one separator, so the quote does not gain a blank line.
-    const sourceBreak = !state.inPre && value.includes("\n") && /^\s+$/.test(value);
+    const sourceBreak = isFormattingBreak(node as Text, value, state.inPre);
     if (sourceBreak) {
       if (target && node === target.container) {
         ensureNewline(state);
@@ -257,6 +257,37 @@ function traverse(
 
   state.inPre = wasPre;
   return false;
+}
+
+function isFormattingBreak(node: Text, value: string, inPre: boolean): boolean {
+  if (inPre || !value.includes("\n") || !/^\s+$/.test(value)) {
+    return false;
+  }
+  const parent = node.parentNode;
+  if (!parent || parent.nodeType !== ELEMENT_NODE) {
+    return false;
+  }
+  let sawBlock = false;
+  for (const child of Array.from(parent.childNodes)) {
+    if (child === node) {
+      continue;
+    }
+    if (child.nodeType === TEXT_NODE) {
+      const text = child.textContent ?? "";
+      if (text.length === 0 || /^\s+$/.test(text)) {
+        continue;
+      }
+      return false;
+    }
+    if (child.nodeType === ELEMENT_NODE) {
+      const tag = (child as Element).tagName;
+      if (tag === "BR" || tag === "MARK" || !BLOCK_TAGS.has(tag)) {
+        return false;
+      }
+      sawBlock = true;
+    }
+  }
+  return sawBlock;
 }
 
 function ensureNewline(state: WalkState) {

@@ -218,6 +218,24 @@ describe("highlight dom", () => {
     assert.equal(textInsideMark(root, "both"), "HelloWorld");
     assert.ok(root.querySelectorAll("mark[data-highlight-id='both']").length >= 2);
   });
+
+  it("keeps a newline that wrapping splits into its own text node", () => {
+    const html = "<p>Hello\nworld again</p>";
+    const { root } = mount(html);
+    const text = plainText(root);
+    assert.equal(text, "Hello\nworld again");
+    const hello = text.indexOf("Hello");
+    const world = text.indexOf("world");
+    renderArticleHtml(root, html, [
+      { id: "hello", ...anchor("Hello", hello, hello + "Hello".length) },
+      { id: "world", ...anchor("world", world, world + "world".length) },
+    ]);
+    const after = plainText(root);
+    assert.equal(after, "Hello\nworld again");
+    assert.equal(textInsideMark(root, "hello"), "Hello");
+    assert.equal(textInsideMark(root, "world"), "world");
+    assert.equal(after.indexOf("again"), "Hello\nworld ".length);
+  });
 });
 
 function mount(html: string): { root: HTMLElement } {

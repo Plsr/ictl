@@ -23,19 +23,42 @@ export function HighlightsList({
     ? editingId
     : null;
 
+  const forgetDraft = (highlightId: string) => {
+    setDrafts((current) => {
+      if (!(highlightId in current)) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[highlightId];
+      return next;
+    });
+  };
+
   const startEdit = (highlight: ReaderHighlight) => {
     setEditingId(highlight.id);
-    setDrafts((current) => ({
-      ...current,
-      [highlight.id]: current[highlight.id] ?? highlight.note ?? "",
-    }));
+    setDrafts((current) => {
+      const next = { ...current };
+      if (editingId && editingId !== highlight.id) {
+        delete next[editingId];
+      }
+      if (editingId !== highlight.id) {
+        next[highlight.id] = highlight.note ?? "";
+      }
+      return next;
+    });
+  };
+
+  const cancelEdit = (highlightId: string) => {
+    setEditingId((current) => (current === highlightId ? null : current));
+    forgetDraft(highlightId);
   };
 
   const saveNote = (highlightId: string) => {
     run(
       () => updateHighlightNote({ highlightId, note: drafts[highlightId] ?? "" }),
       () => {
-        setEditingId(null);
+        setEditingId((current) => (current === highlightId ? null : current));
+        forgetDraft(highlightId);
         router.refresh();
       },
     );
@@ -45,9 +68,8 @@ export function HighlightsList({
     run(
       () => deleteHighlight({ highlightId }),
       () => {
-        if (editingId === highlightId) {
-          setEditingId(null);
-        }
+        setEditingId((current) => (current === highlightId ? null : current));
+        forgetDraft(highlightId);
         router.refresh();
       },
     );
@@ -109,7 +131,7 @@ export function HighlightsList({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setEditingId(null)}
+                        onClick={() => cancelEdit(highlight.id)}
                         disabled={isPending}
                         className="rounded-md px-3 py-1.5 text-sm hover:bg-btn-background disabled:opacity-60"
                       >

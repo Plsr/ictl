@@ -9,7 +9,7 @@ import { contextAround } from "@/lib/highlight-anchoring";
 import { domPointToOffset, plainText, renderArticleHtml } from "@/lib/highlight-dom";
 import type { ReaderHighlight } from "@/types/database";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useServerAction } from "./useServerAction";
 
 type PopoverPosition = {
@@ -33,6 +33,7 @@ type EditPopover = PopoverPosition & {
 };
 
 type PopoverState = CreatePopover | EditPopover;
+type PopoverMode = "idle" | PopoverState["mode"];
 
 type SelectionAnchor =
   | { kind: "range"; range: Range }
@@ -54,19 +55,21 @@ export function ArticleBody({
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<SelectionAnchor | null>(null);
-  const modeRef = useRef<PopoverState["mode"] | null>(null);
+  const modeRef = useRef<PopoverMode>("idle");
+  const markup = useMemo(() => ({ __html: html }), [html]);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const pointerMoved = useRef(false);
   const ignoreNextSelection = useRef(false);
   const selectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
   const { isPending, error, setError, run } = useServerAction();
-  const activePopover =
-    popover &&
-    (popover.mode === "create" ||
-      highlights.some((highlight) => highlight.id === popover.highlightId))
-      ? popover
-      : null;
+  const editHighlightMissing =
+    popover?.mode === "edit" &&
+    !highlights.some((highlight) => highlight.id === popover.highlightId);
+  if (editHighlightMissing) {
+    setPopover(null);
+  }
+  const activePopover = editHighlightMissing ? null : popover;
   const popoverAnchorKey = activePopover
     ? activePopover.mode === "edit"
       ? `edit:${activePopover.highlightId}`
@@ -74,7 +77,7 @@ export function ArticleBody({
     : null;
 
   const dismissPopover = useCallback((clearSelection: boolean) => {
-    modeRef.current = null;
+    modeRef.current = "idle";
     anchorRef.current = null;
     setPopover(null);
     if (clearSelection) {
@@ -83,13 +86,13 @@ export function ArticleBody({
   }, []);
 
   const showCreate = useCallback(
-    (draft: CreatePopover, range: Range | null) => {
+    (draft: CreatePopover, range: Range | null): boolean => {
       if (modeRef.current === "edit") {
-        return;
+        return false;
       }
       const nextRange = range?.cloneRange() ?? null;
       setPopover((current) => {
-        if (current?.mode === "edit") {
+        if (current?.mode === "edit" && modeRef.current === "edit") {
           return current;
         }
         modeRef.current = "create";
@@ -106,9 +109,23 @@ export function ArticleBody({
         return draft;
       });
       setError(null);
+      return true;
     },
     [setError],
   );
+
+  useEffect(() => {
+    if (modeRef.current !== "edit") {
+      return;
+    }
+    const stillEditing =
+      popover?.mode === "edit" &&
+      highlights.some((highlight) => highlight.id === popover.highlightId);
+    if (!stillEditing) {
+      modeRef.current = "idle";
+      anchorRef.current = null;
+    }
+  }, [highlights, popover]);
 
   useEffect(() => {
     const root = containerRef.current;
@@ -177,8 +194,7 @@ export function ArticleBody({
         return false;
       }
       const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-      showCreate(draft, range);
-      return true;
+      return showCreate(draft, range);
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -367,9 +383,16 @@ export function ArticleBody({
 
   return (
     <>
-      {/* Sanitized HTML is written here by the effect. React must not own the
-          children, or a later render would erase the highlight marks. */}
-      <div ref={containerRef} className="article-prose reader-serif" onClick={onClick} />
+      {/* The markup object is stable while `html` is unchanged, so popover
+          updates do not make React rewrite innerHTML and erase the marks.
+          The effect still applies those marks after paint. */}
+      <div
+        ref={containerRef}
+        className="article-prose reader-serif"
+        onClick={onClick}
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={markup}
+      />
       {activePopover && (activePopover.mode === "create" || editing) ? (
         <div
           ref={popoverRef}
