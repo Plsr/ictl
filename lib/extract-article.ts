@@ -54,7 +54,7 @@ export function sanitizeArticleHtml(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: {
-      a: ["href", "title", "name"],
+      a: ["href", "title", "name", "rel", "target"],
       img: ["src", "alt", "title", "width", "height"],
       td: ["colspan", "rowspan"],
       th: ["colspan", "rowspan"],
