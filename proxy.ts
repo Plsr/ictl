@@ -1,20 +1,8 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { updateSession } from "@/utils/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
-  try {
-    // This `try/catch` block is only here for the interactive tutorial.
-    // Feel free to remove once you have Supabase connected.
-    return await updateSession(request);
-  } catch {
-    // If you are here, a Supabase client could not be created.
-    // This is likely because you have not set up environment variables.
-    return NextResponse.next({
-      request: {
-        headers: request.headers,
-      },
-    });
-  }
+  return await updateSession(request);
 }
 
 export const config = {
