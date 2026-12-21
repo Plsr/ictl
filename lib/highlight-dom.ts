@@ -259,35 +259,44 @@ function traverse(
   return false;
 }
 
+const COMMENT_NODE = 8;
+
 function isFormattingBreak(node: Text, value: string, inPre: boolean): boolean {
   if (inPre || !value.includes("\n") || !/^\s+$/.test(value)) {
     return false;
   }
-  const parent = node.parentNode;
-  if (!parent || parent.nodeType !== ELEMENT_NODE) {
-    return false;
+  const previous = meaningfulSibling(node, "previousSibling");
+  const next = meaningfulSibling(node, "nextSibling");
+  if (!previous || !next) {
+    return true;
   }
-  let sawBlock = false;
-  for (const child of Array.from(parent.childNodes)) {
-    if (child === node) {
+  return isBlockNode(previous) || isBlockNode(next);
+}
+
+function meaningfulSibling(
+  node: Node,
+  direction: "previousSibling" | "nextSibling",
+): Node | null {
+  let sibling = node[direction];
+  while (sibling) {
+    if (sibling.nodeType === COMMENT_NODE) {
+      sibling = sibling[direction];
       continue;
     }
-    if (child.nodeType === TEXT_NODE) {
-      const text = child.textContent ?? "";
+    if (sibling.nodeType === TEXT_NODE) {
+      const text = sibling.textContent ?? "";
       if (text.length === 0 || /^\s+$/.test(text)) {
+        sibling = sibling[direction];
         continue;
       }
-      return false;
     }
-    if (child.nodeType === ELEMENT_NODE) {
-      const tag = (child as Element).tagName;
-      if (tag === "BR" || tag === "MARK" || !BLOCK_TAGS.has(tag)) {
-        return false;
-      }
-      sawBlock = true;
-    }
+    return sibling;
   }
-  return sawBlock;
+  return null;
+}
+
+function isBlockNode(node: Node): boolean {
+  return node.nodeType === ELEMENT_NODE && BLOCK_TAGS.has((node as Element).tagName);
 }
 
 function ensureNewline(state: WalkState) {

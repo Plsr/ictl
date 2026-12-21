@@ -236,6 +236,11 @@ describe("highlight dom", () => {
     assert.equal(textInsideMark(root, "world"), "world");
     assert.equal(after.indexOf("again"), "Hello\nworld ".length);
   });
+
+  it("drops a formatting newline between blocks even when the container has an inline element", () => {
+    const html = '<div><a href="#">top</a>\n<p>One</p>\n<p>Two</p></div>';
+    assert.equal(plainText(mount(html).root), "top\nOne\nTwo");
+  });
 });
 
 function mount(html: string): { root: HTMLElement } {

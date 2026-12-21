@@ -193,6 +193,11 @@ export function ArticleBody({
       if (!draft) {
         return false;
       }
+      // An open editor keeps the selection. Returning false here used to look
+      // like a click outside and dismiss the editor.
+      if (modeRef.current === "edit") {
+        return true;
+      }
       const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
       return showCreate(draft, range);
     };
