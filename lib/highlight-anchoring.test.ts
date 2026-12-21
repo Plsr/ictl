@@ -168,7 +168,7 @@ describe("highlight dom", () => {
 
   it("keeps separators across paragraphs, breaks, lists, and table cells", () => {
     assert.equal(plainText(mount("<p>Hello</p><p>World</p>").root), "Hello\nWorld");
-    assert.equal(plainText(mount("<p>Hello</p>\n  <p>World</p>").root), "Hello\nWorld");
+    assert.equal(plainText(mount("<p>Hello</p>\n  <p>World</p>").root), "Hello\n  \nWorld");
     assert.equal(
       plainText(mount("<p>Line before<br>line after</p>").root),
       "Line before\nline after",
@@ -237,9 +237,36 @@ describe("highlight dom", () => {
     assert.equal(after.indexOf("again"), "Hello\nworld ".length);
   });
 
-  it("drops a formatting newline between blocks even when the container has an inline element", () => {
+  it("keeps offsets when wrapping splits a leading indented newline", () => {
+    const html = "<p>\n  Hello world</p>";
+    const { root } = mount(html);
+    const before = plainText(root);
+    const hello = before.indexOf("Hello");
+    const world = before.indexOf("world");
+    assert.ok(hello >= 0 && world > hello);
+    renderArticleHtml(root, html, [
+      { id: "hello", ...anchor("Hello", hello, hello + "Hello".length) },
+      { id: "world", ...anchor("world", world, world + "world".length) },
+    ]);
+    const after = plainText(root);
+    assert.equal(after, before);
+    assert.equal(after.indexOf("Hello"), hello);
+    assert.equal(after.indexOf("world"), world);
+    assert.equal(textInsideMark(root, "hello"), "Hello");
+    assert.equal(textInsideMark(root, "world"), "world");
+  });
+
+  it("keeps a newline between a block and the following inline text", () => {
+    assert.equal(plainText(mount("<p>One</p>\nInline text").root), "One\nInline text");
+    assert.equal(plainText(mount("<p>One</p>Inline text").root), "One\nInline text");
+  });
+
+  it("separates blocks with a single newline when the container also has a link", () => {
     const html = '<div><a href="#">top</a>\n<p>One</p>\n<p>Two</p></div>';
-    assert.equal(plainText(mount(html).root), "top\nOne\nTwo");
+    const { root } = mount(html);
+    const text = plainText(root);
+    assert.equal(text, "top\nOne\nTwo");
+    assert.equal(text.slice(text.indexOf("One"), text.indexOf("Two") + 3), "One\nTwo");
   });
 });
 

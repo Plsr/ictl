@@ -57,7 +57,7 @@ type TextSpan = {
 type WalkState = {
   text: string;
   spans: TextSpan[];
-  inPre: boolean;
+  pendingBlockBreak: boolean;
   found: number | null;
 };
 
@@ -157,7 +157,12 @@ function walk(
   root: Node,
   target: { container: Node; offset: number } | null,
 ): WalkState {
-  const state: WalkState = { text: "", spans: [], inPre: false, found: null };
+  const state: WalkState = {
+    text: "",
+    spans: [],
+    pendingBlockBreak: false,
+    found: null,
+  };
   traverse(root, state, target);
   return state;
 }
@@ -172,30 +177,13 @@ function traverse(
   }
 
   if (node.nodeType === TEXT_NODE) {
-    const value = node.textContent ?? "";
-    // Newlines between blocks are source formatting. The block boundary below
-    // contributes the one separator, so the quote does not gain a blank line.
-    const sourceBreak = isFormattingBreak(node as Text, value, state.inPre);
-    if (sourceBreak) {
-      if (target && node === target.container) {
-        ensureNewline(state);
-        state.found = state.text.length;
-        return true;
-      }
-      return false;
-    }
+    const value = textData(node as Text);
     if (target && node === target.container) {
+      separateFromPreviousBlock(state, value);
       state.found = state.text.length + clamp(target.offset, 0, value.length);
       return true;
     }
-    if (value.length > 0) {
-      state.spans.push({
-        node: node as Text,
-        start: state.text.length,
-        length: value.length,
-      });
-      state.text += value;
-    }
+    emitText(state, node as Text, value);
     return false;
   }
 
@@ -210,16 +198,13 @@ function traverse(
       return true;
     }
     state.text += "\n";
+    state.pendingBlockBreak = false;
     return false;
   }
 
-  const wasPre = state.inPre;
-  const block = !state.inPre && BLOCK_TAGS.has(element.tagName);
+  const block = BLOCK_TAGS.has(element.tagName);
   if (block) {
-    ensureNewline(state);
-  }
-  if (element.tagName === "PRE") {
-    state.inPre = true;
+    noteBlockBoundary(state);
   }
 
   if (target && node === target.container) {
@@ -228,82 +213,57 @@ function traverse(
     for (let childIndex = 0; childIndex < index; childIndex += 1) {
       const child = children[childIndex];
       if (child && traverse(child, state, target)) {
-        state.inPre = wasPre;
         return true;
       }
     }
-    const next = children[index];
-    if (next?.nodeType === ELEMENT_NODE) {
-      const nextElement = next as Element;
-      if (
-        nextElement.tagName !== "BR" &&
-        !state.inPre &&
-        BLOCK_TAGS.has(nextElement.tagName)
-      ) {
-        ensureNewline(state);
-      }
-    }
     state.found = state.text.length;
-    state.inPre = wasPre;
     return true;
   }
 
   for (const child of Array.from(element.childNodes)) {
     if (traverse(child, state, target)) {
-      state.inPre = wasPre;
       return true;
     }
   }
 
-  state.inPre = wasPre;
+  if (block) {
+    noteBlockBoundary(state);
+  }
   return false;
 }
 
-const COMMENT_NODE = 8;
-
-function isFormattingBreak(node: Text, value: string, inPre: boolean): boolean {
-  if (inPre || !value.includes("\n") || !/^\s+$/.test(value)) {
-    return false;
-  }
-  const previous = meaningfulSibling(node, "previousSibling");
-  const next = meaningfulSibling(node, "nextSibling");
-  if (!previous || !next) {
-    return true;
-  }
-  return isBlockNode(previous) || isBlockNode(next);
+function textData(node: Text): string {
+  return node.data;
 }
 
-function meaningfulSibling(
-  node: Node,
-  direction: "previousSibling" | "nextSibling",
-): Node | null {
-  let sibling = node[direction];
-  while (sibling) {
-    if (sibling.nodeType === COMMENT_NODE) {
-      sibling = sibling[direction];
-      continue;
-    }
-    if (sibling.nodeType === TEXT_NODE) {
-      const text = sibling.textContent ?? "";
-      if (text.length === 0 || /^\s+$/.test(text)) {
-        sibling = sibling[direction];
-        continue;
-      }
-    }
-    return sibling;
+function noteBlockBoundary(state: WalkState) {
+  if (state.text.length > 0) {
+    state.pendingBlockBreak = true;
   }
-  return null;
 }
 
-function isBlockNode(node: Node): boolean {
-  return node.nodeType === ELEMENT_NODE && BLOCK_TAGS.has((node as Element).tagName);
-}
-
-function ensureNewline(state: WalkState) {
-  if (state.text.length === 0 || /[^\S\n]*\n[^\S\n]*$/.test(state.text)) {
+function separateFromPreviousBlock(state: WalkState, value: string) {
+  if (!state.pendingBlockBreak || value.length === 0) {
     return;
   }
-  state.text += "\n";
+  const whitespaceOnly = /^\s+$/.test(value);
+  if (!state.text.endsWith("\n") && !value.startsWith("\n") && !whitespaceOnly) {
+    state.text += "\n";
+  }
+  state.pendingBlockBreak = false;
+}
+
+function emitText(state: WalkState, node: Text, value: string) {
+  separateFromPreviousBlock(state, value);
+  if (value.length === 0) {
+    return;
+  }
+  state.spans.push({
+    node,
+    start: state.text.length,
+    length: value.length,
+  });
+  state.text += value;
 }
 
 function wrapTextSlice(node: Text, start: number, end: number, highlightId: string): void {
