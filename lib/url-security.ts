@@ -1,11 +1,24 @@
-import { lookup } from "node:dns/promises";
+import { lookup, type LookupAddress } from "node:dns";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
+import { promisify } from "node:util";
+import { brotliDecompress, gunzip, inflate, inflateRaw } from "node:zlib";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 5;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+const CHARSET_SNIFF_BYTES = 4096;
 const HTML_CONTENT_TYPES = new Set(["text/html", "application/xhtml+xml"]);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const SCHEME_WITH_AUTHORITY = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
+const HOST_WITH_EXPLICIT_PORT = /^[^/?#\s]+:\d+(?:[/?#]|$)/;
+const BARE_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+const gunzipAsync = promisify(gunzip);
+const inflateAsync = promisify(inflate);
+const inflateRawAsync = promisify(inflateRaw);
+const brotliDecompressAsync = promisify(brotliDecompress);
 
 export class UrlSecurityError extends Error {
   constructor(message: string) {
@@ -40,6 +53,18 @@ type ParsedHttpUrl = {
   url: URL;
 };
 
+type ResolvedTarget = {
+  href: string;
+  url: URL;
+  addresses: LookupAddress[];
+};
+
+type RawHttpResponse = {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer;
+};
+
 const IPV4_BLOCKED_CIDRS: Array<[string, number]> = [
   ["0.0.0.0", 8],
   ["10.0.0.0", 8],
@@ -67,9 +92,7 @@ export function parseAndNormalizeHttpUrl(raw: unknown): ParsedHttpUrl {
     throw new UrlSecurityError("Enter a valid http or https URL.");
   }
 
-  const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+  const candidate = hasUrlScheme(trimmed) ? trimmed : `https://${trimmed}`;
 
   let url: URL;
   try {
@@ -98,142 +121,277 @@ export function parseAndNormalizeHttpUrl(raw: unknown): ParsedHttpUrl {
 }
 
 export async function assertPublicHttpUrl(raw: unknown): Promise<string> {
-  const { href, url } = parseAndNormalizeHttpUrl(raw);
-  await assertHostnameResolvesPublicly(normalizeHostname(url.hostname));
-  return href;
+  const resolved = await resolvePublicTarget(
+    raw,
+    Date.now() + FETCH_TIMEOUT_MS
+  );
+  return resolved.href;
 }
 
 export async function fetchSafeArticleHtml(
   rawUrl: unknown
 ): Promise<SafeArticleFetchResult> {
-  const startHref = await assertPublicHttpUrl(rawUrl);
-  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-
-  let currentHref = startHref;
+  const deadline = Date.now() + FETCH_TIMEOUT_MS;
+  let current = await resolvePublicTarget(rawUrl, deadline);
   let redirectsFollowed = 0;
 
   while (true) {
-    let response: Response;
+    if (remainingMs(deadline) <= 0) {
+      return fetchFailed(current.href, null);
+    }
+
+    let response: RawHttpResponse;
     try {
-      response = await fetch(currentHref, {
-        method: "GET",
-        redirect: "manual",
-        signal: timeout,
-        headers: {
-          Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-          "User-Agent":
-            "Mozilla/5.0 (compatible; ictl/1.0; +https://github.com/Plsr/ictl)",
-        },
-      });
-    } catch {
-      return {
-        ok: false,
-        reason: "fetch_failed",
-        finalUrl: currentHref,
-        html: null,
-      };
+      response = await requestPinned(current, deadline);
+    } catch (error) {
+      if (error instanceof UrlSecurityError) {
+        throw error;
+      }
+      return fetchFailed(current.href, null);
     }
 
     if (REDIRECT_STATUSES.has(response.status)) {
-      await discardResponseBody(response);
-
       if (redirectsFollowed >= MAX_REDIRECTS) {
-        return {
-          ok: false,
-          reason: "fetch_failed",
-          finalUrl: currentHref,
-          html: null,
-        };
+        return fetchFailed(current.href, null);
       }
 
-      const location = response.headers.get("location");
+      const location = headerValue(response.headers, "location");
       if (!location) {
-        return {
-          ok: false,
-          reason: "fetch_failed",
-          finalUrl: currentHref,
-          html: null,
-        };
+        return fetchFailed(current.href, null);
       }
 
       let nextUrl: URL;
       try {
-        nextUrl = new URL(location, currentHref);
+        nextUrl = new URL(location, current.href);
       } catch {
         throw new UrlSecurityError("This URL redirected to an invalid address.");
       }
 
-      currentHref = await assertPublicHttpUrl(nextUrl.href);
+      current = await resolvePublicTarget(nextUrl.href, deadline);
       redirectsFollowed += 1;
       continue;
     }
 
-    const contentType = response.headers.get("content-type");
+    const contentType = headerValue(response.headers, "content-type");
+    const contentEncoding = headerValue(response.headers, "content-encoding");
     const htmlResponse = isHtmlContentType(contentType);
-
-    if (!response.ok || !htmlResponse) {
-      const html =
-        htmlResponse && response.body
-          ? await readHtmlBody(response, timeout).catch(() => null)
-          : null;
-      if (!htmlResponse) {
-        await discardResponseBody(response);
+    let html: string | null = null;
+    if (htmlResponse && response.body.length > 0) {
+      try {
+        html = await decodeHtml(response.body, contentType, contentEncoding);
+      } catch {
+        html = null;
       }
-      return {
-        ok: false,
-        reason: "fetch_failed",
-        finalUrl: currentHref,
-        html,
-      };
     }
 
-    try {
-      const html = await readHtmlBody(response, timeout);
-      return {
-        ok: true,
-        html,
-        finalUrl: currentHref,
-        status: response.status,
-      };
-    } catch {
-      return {
-        ok: false,
-        reason: "fetch_failed",
-        finalUrl: currentHref,
-        html: null,
-      };
+    if (response.status < 200 || response.status >= 300 || !htmlResponse || !html) {
+      return fetchFailed(current.href, html);
     }
+
+    return {
+      ok: true,
+      html,
+      finalUrl: current.href,
+      status: response.status,
+    };
   }
 }
 
-async function assertHostnameResolvesPublicly(hostname: string): Promise<void> {
+async function resolvePublicTarget(
+  raw: unknown,
+  deadline: number
+): Promise<ResolvedTarget> {
+  const parsed = parseAndNormalizeHttpUrl(raw);
+  const hostname = normalizeHostname(parsed.url.hostname);
+  const addresses = await resolvePublicAddresses(hostname, deadline);
+  return { href: parsed.href, url: parsed.url, addresses };
+}
+
+async function resolvePublicAddresses(
+  hostname: string,
+  deadline: number
+): Promise<LookupAddress[]> {
   if (isBlockedHostname(hostname)) {
     throw new UrlSecurityError("That URL is not allowed.");
   }
 
-  if (isIP(hostname) !== 0) {
+  const literalFamily = isIP(hostname);
+  if (literalFamily !== 0) {
     if (isBlockedIpAddress(hostname)) {
       throw new UrlSecurityError("That URL is not allowed.");
     }
-    return;
+    return [{ address: hostname, family: literalFamily }];
   }
 
-  let addresses: Array<{ address: string; family: number }>;
+  const remaining = remainingMs(deadline);
+  if (remaining <= 0) {
+    throw new ArticleFetchError("The request timed out.");
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pendingLookup = dnsLookupAll(hostname);
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ArticleFetchError("The request timed out."));
+    }, remaining);
+  });
+  pendingLookup.catch(() => undefined);
+  timedOut.catch(() => undefined);
+
   try {
-    addresses = await lookup(hostname, { all: true, verbatim: true });
-  } catch {
-    throw new ArticleFetchError("Could not resolve that URL.");
-  }
+    const addresses = await Promise.race([pendingLookup, timedOut]);
 
-  if (addresses.length === 0) {
-    throw new ArticleFetchError("Could not resolve that URL.");
-  }
+    if (addresses.length === 0) {
+      throw new ArticleFetchError("Could not resolve that URL.");
+    }
 
-  for (const { address } of addresses) {
-    if (isBlockedIpAddress(address)) {
-      throw new UrlSecurityError("That URL is not allowed.");
+    for (const { address } of addresses) {
+      if (isBlockedIpAddress(address)) {
+        throw new UrlSecurityError("That URL is not allowed.");
+      }
+    }
+
+    return addresses;
+  } catch (error) {
+    if (error instanceof UrlSecurityError || error instanceof ArticleFetchError) {
+      throw error;
+    }
+    throw new ArticleFetchError("Could not resolve that URL.");
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
     }
   }
+}
+
+function dnsLookupAll(hostname: string): Promise<LookupAddress[]> {
+  return new Promise((resolve, reject) => {
+    lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(addresses);
+    });
+  });
+}
+
+function requestPinned(
+  target: ResolvedTarget,
+  deadline: number
+): Promise<RawHttpResponse> {
+  const remaining = remainingMs(deadline);
+  if (remaining <= 0) {
+    return Promise.reject(new ArticleFetchError("The request timed out."));
+  }
+
+  const client = target.url.protocol === "https:" ? https : http;
+  const signal = AbortSignal.timeout(remaining);
+  const servername = normalizeHostname(target.url.hostname);
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error: Error | null, response?: RawHttpResponse) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (error) {
+        reject(
+          signal.aborted || remainingMs(deadline) <= 0
+            ? new ArticleFetchError("The request timed out.")
+            : error
+        );
+        return;
+      }
+      resolve(response!);
+    };
+
+    const request = client.request(
+      target.url,
+      {
+        method: "GET",
+        headers: {
+          Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+          "Accept-Encoding": "gzip, deflate, br",
+          "User-Agent":
+            "Mozilla/5.0 (compatible; ictl/1.0; +https://github.com/Plsr/ictl)",
+          Host: target.url.host,
+        },
+        servername,
+        lookup: pinnedLookup(target.addresses),
+        signal,
+      },
+      (response) => {
+        const status = response.statusCode ?? 0;
+        const shouldReadBody =
+          !REDIRECT_STATUSES.has(status) &&
+          isHtmlContentType(headerValue(response.headers, "content-type"));
+
+        if (!shouldReadBody) {
+          response.destroy();
+          finish(null, { status, headers: response.headers, body: Buffer.alloc(0) });
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+
+        response.on("data", (chunk: Buffer | string) => {
+          if (remainingMs(deadline) <= 0) {
+            response.destroy();
+            finish(new ArticleFetchError("The request timed out."));
+            return;
+          }
+
+          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buffer.length;
+          if (totalBytes > MAX_RESPONSE_BYTES) {
+            response.destroy();
+            finish(new ArticleFetchError("The page is too large to save."));
+            return;
+          }
+          chunks.push(buffer);
+        });
+
+        response.on("end", () => {
+          if (remainingMs(deadline) <= 0) {
+            finish(new ArticleFetchError("The request timed out."));
+            return;
+          }
+          finish(null, {
+            status,
+            headers: response.headers,
+            body: Buffer.concat(chunks, totalBytes),
+          });
+        });
+
+        response.on("error", (error) => finish(error));
+      }
+    );
+
+    request.on("error", (error) => finish(error));
+    request.end();
+  });
+}
+
+function pinnedLookup(
+  addresses: LookupAddress[]
+): NonNullable<http.RequestOptions["lookup"]> {
+  return (_hostname, options, callback) => {
+    if (addresses.length === 0) {
+      callback(Object.assign(new Error("No verified address"), { code: "ENOTFOUND" }), "");
+      return;
+    }
+
+    if (typeof options === "object" && options.all) {
+      callback(null, addresses);
+      return;
+    }
+
+    const first = addresses[0];
+    callback(null, first?.address ?? "", first?.family ?? 4);
+  };
 }
 
 function normalizeHostname(hostname: string): string {
@@ -249,6 +407,40 @@ function isBlockedHostname(hostname: string): boolean {
   return hostname === "localhost" || hostname.endsWith(".localhost");
 }
 
+function hasUrlScheme(value: string): boolean {
+  if (SCHEME_WITH_AUTHORITY.test(value)) {
+    return true;
+  }
+
+  if (HOST_WITH_EXPLICIT_PORT.test(value)) {
+    return false;
+  }
+
+  return BARE_SCHEME.test(value);
+}
+
+function remainingMs(deadline: number): number {
+  return deadline - Date.now();
+}
+
+function fetchFailed(
+  finalUrl: string,
+  html: string | null
+): SafeArticleFetchResult {
+  return { ok: false, reason: "fetch_failed", finalUrl, html };
+}
+
+function headerValue(
+  headers: http.IncomingHttpHeaders,
+  name: string
+): string | null {
+  const value = headers[name];
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+  return value ?? null;
+}
+
 function isHtmlContentType(contentType: string | null): boolean {
   if (!contentType) {
     return false;
@@ -258,61 +450,83 @@ function isHtmlContentType(contentType: string | null): boolean {
   return mediaType !== undefined && HTML_CONTENT_TYPES.has(mediaType);
 }
 
-async function readHtmlBody(
-  response: Response,
-  timeout: AbortSignal
+async function decodeHtml(
+  body: Buffer,
+  contentType: string | null,
+  contentEncoding: string | null
 ): Promise<string> {
-  if (!response.body) {
-    throw new ArticleFetchError("The page returned an empty response.");
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  try {
-    while (true) {
-      if (timeout.aborted) {
-        throw new ArticleFetchError("The request timed out.");
-      }
-
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-
-      totalBytes += value.byteLength;
-      if (totalBytes > MAX_RESPONSE_BYTES) {
-        await reader.cancel();
-        throw new ArticleFetchError("The page is too large to save.");
-      }
-
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const bytes = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  const bytes = await decompressBody(body, contentEncoding);
+  const charset =
+    charsetFromContentType(contentType) ?? sniffHtmlCharset(bytes) ?? "utf-8";
+  return decodeWithCharset(bytes, charset);
 }
 
-async function discardResponseBody(response: Response): Promise<void> {
-  if (!response.body) {
-    return;
+function charsetFromContentType(contentType: string | null): string | null {
+  if (!contentType) {
+    return null;
   }
 
-  try {
-    await response.body.cancel();
-  } catch {
-    // Ignore cancellation errors from already-closed bodies.
+  const match = contentType.match(/charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)/i);
+  return match?.[1] ?? null;
+}
+
+function sniffHtmlCharset(bytes: Buffer): string | null {
+  const head = bytes.subarray(0, CHARSET_SNIFF_BYTES).toString("latin1");
+  const tags = head.match(/<meta\b[^>]*>/gi) ?? [];
+
+  for (const tag of tags) {
+    if (/http-equiv/i.test(tag)) {
+      continue;
+    }
+    const charset = tag.match(/\bcharset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)/i);
+    if (charset?.[1]) {
+      return charset[1];
+    }
   }
+
+  for (const tag of tags) {
+    if (!/http-equiv\s*=\s*["']?\s*content-type\b/i.test(tag)) {
+      continue;
+    }
+    const charset = tag.match(/charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)/i);
+    if (charset?.[1]) {
+      return charset[1];
+    }
+  }
+
+  return null;
+}
+
+function decodeWithCharset(bytes: Buffer, charset: string): string {
+  try {
+    return new TextDecoder(charset, { fatal: false }).decode(bytes);
+  } catch {
+    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  }
+}
+
+async function decompressBody(
+  body: Buffer,
+  contentEncoding: string | null
+): Promise<Buffer> {
+  const encoding = contentEncoding?.split(",")[0]?.trim().toLowerCase() ?? "";
+  if (!encoding || encoding === "identity") {
+    return body;
+  }
+  if (encoding === "gzip" || encoding === "x-gzip") {
+    return gunzipAsync(body);
+  }
+  if (encoding === "deflate") {
+    try {
+      return await inflateAsync(body);
+    } catch {
+      return inflateRawAsync(body);
+    }
+  }
+  if (encoding === "br") {
+    return brotliDecompressAsync(body);
+  }
+  return body;
 }
 
 export function isBlockedIpAddress(address: string): boolean {
