@@ -1,11 +1,17 @@
 "use server";
 
-import { Database } from "@/types/supabase";
-import { cookies } from "next/headers";
-import { createServerActionClient } from "@supabase/auth-helpers-nextjs";
+import { createClient } from "@/utils/supabase/server";
 
-export const createResource = async (payload: any) => {
-  const supabase = createServerActionClient<Database>({ cookies });
+type CreateResourcePayload = {
+  link: string;
+  title: string;
+  consumeTime: number;
+  type: "article" | "video";
+  notes?: string;
+};
+
+export const createResource = async (payload: CreateResourcePayload) => {
+  const supabase = await createClient();
 
   const { consumeTime, ...rest } = payload;
   const { data, error } = await supabase
@@ -21,8 +27,8 @@ export const createResource = async (payload: any) => {
   return data;
 };
 
-export const markResourceConsumed = async (resourceId: string) => {
-  const supabase = createServerActionClient<Database>({ cookies });
+export const markResourceConsumed = async (resourceId: number) => {
+  const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("resource")

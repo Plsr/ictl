@@ -19,7 +19,7 @@ export const ResourceListItem = ({ resource }: Props) => {
     <div className="py-4">
       <div>
         <p className="text-slate-500">
-          {format(resource.created_at, "do MMM, yyyy")} -{" "}
+          {format(new Date(resource.created_at), "do MMM, yyyy")} -{" "}
           {resource.consume_time_seconds
             ? resource.consume_time_seconds / 60.0
             : ""}

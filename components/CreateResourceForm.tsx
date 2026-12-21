@@ -1,13 +1,13 @@
 "use client";
 
 import { createResource } from "@/app/actions";
-import { forwardRef, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { forwardRef, useState } from "react";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { ErrorMessage } from "@hookform/error-message";
 import clsx from "clsx";
-import { Dialog } from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import { useRouter } from "next/navigation";
 
 const schema = z.object({
@@ -18,16 +18,17 @@ const schema = z.object({
   notes: z.string().optional(),
 });
 
+type ResourceFormValues = z.infer<typeof schema>;
+
 // TODO: Validations
 export const CreateResourceForm = () => {
   const {
     register,
     handleSubmit,
     formState: { errors },
-    watch,
+    control,
     setValue,
-    getValues,
-  } = useForm({
+  } = useForm<ResourceFormValues>({
     resolver: zodResolver(schema),
   });
 
@@ -36,7 +37,7 @@ export const CreateResourceForm = () => {
   const [renderFullForm, setRenderFullForm] = useState(false);
 
   const router = useRouter();
-  const watchLink = watch("link");
+  const watchLink = useWatch({ control, name: "link" });
 
   const handleLinkBlur = async () => {
     if (!watchLink) {
@@ -64,7 +65,7 @@ export const CreateResourceForm = () => {
     }
   };
 
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: ResourceFormValues) => {
     try {
       const bookmark = await createResource(data);
       if (bookmark) {
@@ -94,14 +95,11 @@ export const CreateResourceForm = () => {
   return (
     <Dialog open={true} onClose={handleCloseClick}>
       {/* The backdrop, rendered as a fixed sibling to the panel container */}
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur"
-        aria-hidden="true"
-      />
+      <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
 
       {/* Full-screen container to center the panel */}
       <div className="fixed inset-0 flex w-screen items-center justify-center p-4">
-        <Dialog.Panel className="bg-slate-800 p-12 rounded-lg">
+        <DialogPanel className="bg-slate-800 p-12 rounded-lg">
           <h2 className="font-bold text-xl mb-10 text-center">
             Add new bookmark
           </h2>
@@ -140,7 +138,7 @@ export const CreateResourceForm = () => {
               </>
             )}
           </form>
-        </Dialog.Panel>
+        </DialogPanel>
       </div>
     </Dialog>
   );
@@ -148,7 +146,7 @@ export const CreateResourceForm = () => {
 
 type BaseInputProps = {
   isLoading?: boolean;
-} & JSX.IntrinsicElements["input"];
+} & React.JSX.IntrinsicElements["input"];
 
 const BaseInput = forwardRef<HTMLInputElement, BaseInputProps>(
   ({ isLoading = false, ...props }, ref) => (
@@ -158,7 +156,7 @@ const BaseInput = forwardRef<HTMLInputElement, BaseInputProps>(
         disabled={isLoading}
         placeholder={isLoading ? undefined : props.placeholder}
         className={clsx(
-          "py-4 px-6 w-full rounded-lg border border-slate-600 bg-slate-900 text-slate-100 focus-visible:outline-none focus-visible:border-slate-200",
+          "py-4 px-6 w-full rounded-lg border border-slate-600 bg-slate-900 text-slate-100 focus-visible:outline-hidden focus-visible:border-slate-200",
           isLoading && "opacity-60 cursor-not-allowed"
         )}
         ref={ref}
@@ -188,12 +186,14 @@ const BaseInput = forwardRef<HTMLInputElement, BaseInputProps>(
   )
 );
 
+BaseInput.displayName = "BaseInput";
+
 const CustomErrorMessage = ({
   errors,
   name,
 }: {
-  errors: any;
-  name: string;
+  errors: FieldErrors<ResourceFormValues>;
+  name: keyof ResourceFormValues;
 }) => {
   return (
     <ErrorMessage

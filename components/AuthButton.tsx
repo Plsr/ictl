@@ -1,14 +1,9 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-
-import {
-  createServerComponentClient,
-  createServerActionClient,
-} from "@supabase/auth-helpers-nextjs";
+import { createClient } from "@/utils/supabase/server";
 
 export default async function AuthButton() {
-  const supabase = createServerComponentClient({ cookies });
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -17,12 +12,10 @@ export default async function AuthButton() {
   const signOut = async () => {
     "use server";
 
-    const supabase = createServerActionClient({ cookies });
+    const supabase = await createClient();
     await supabase.auth.signOut();
     return redirect("/login");
   };
-
-  console.log(user);
 
   return user ? (
     <div className="flex items-center gap-4">

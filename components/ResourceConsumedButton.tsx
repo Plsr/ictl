@@ -4,10 +4,14 @@ import { markResourceConsumed } from "@/app/actions";
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 
-export const ResourceConsumedButton = ({ resourceId }: any) => {
+export const ResourceConsumedButton = ({
+  resourceId,
+}: {
+  resourceId: number;
+}) => {
   const router = useRouter();
-  const handleConsumedClick = async (resourceId: string) => {
-    await markResourceConsumed(resourceId);
+  const handleConsumedClick = async (id: number) => {
+    await markResourceConsumed(id);
     router.refresh();
   };
   return (
