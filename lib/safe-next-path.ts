@@ -1,8 +1,9 @@
-const BASE = "http://ictl.local";
+const BASE = "https://ictl.invalid";
 
 /**
  * A same-origin path safe to use after sign-in.
  * Rejects absolute URLs, protocol-relative paths, and backslash tricks.
+ * Query strings may contain `://` (for example `/archive?q=https://example.com`).
  */
 export function safeNextPath(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
@@ -18,29 +19,29 @@ export function safeNextPath(value: string | null | undefined): string | null {
     return null;
   }
 
-  let decoded = value;
-  try {
-    decoded = decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-  if (
-    !decoded.startsWith("/") ||
-    decoded.startsWith("//") ||
-    decoded.includes("\\") ||
-    decoded.includes("://") ||
-    hasControlChar(decoded)
-  ) {
-    return null;
-  }
-
   let url: URL;
   try {
     url = new URL(value, BASE);
   } catch {
     return null;
   }
-  if (url.username || url.password || url.hostname !== "ictl.local" || url.protocol !== "http:") {
+  if (url.origin !== BASE || url.username || url.password) {
+    return null;
+  }
+
+  let decodedPath = url.pathname;
+  try {
+    decodedPath = decodeURIComponent(url.pathname);
+  } catch {
+    return null;
+  }
+  if (
+    !decodedPath.startsWith("/") ||
+    decodedPath.startsWith("//") ||
+    decodedPath.includes("\\") ||
+    decodedPath.includes("://") ||
+    hasControlChar(decodedPath)
+  ) {
     return null;
   }
 

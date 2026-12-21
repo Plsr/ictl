@@ -190,6 +190,8 @@ export async function archiveArticle(
   }
 
   revalidatePath("/");
+  revalidatePath("/archive");
+  revalidatePath(`/articles/${parsedId.data}`);
   return { ok: true };
 }
 
@@ -361,6 +363,7 @@ export async function updateHighlightNote(input: unknown): Promise<ActionResult>
     revalidateArticle(articleId);
   } else {
     revalidatePath("/");
+    revalidatePath("/archive");
   }
   return { ok: true };
 }
@@ -392,6 +395,7 @@ export async function deleteHighlight(input: unknown): Promise<ActionResult> {
     revalidateArticle(articleId);
   } else {
     revalidatePath("/");
+    revalidatePath("/archive");
   }
   return { ok: true };
 }
@@ -407,6 +411,7 @@ async function requireUser() {
 
 function revalidateArticle(articleId: string) {
   revalidatePath("/");
+  revalidatePath("/archive");
   revalidatePath(`/articles/${articleId}`);
 }
 
