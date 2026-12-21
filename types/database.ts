@@ -18,3 +18,8 @@ export type QueueArticle = Pick<
   | "reading_time_minutes"
   | "created_at"
 >;
+
+export type ReaderHighlight = Pick<
+  Highlight,
+  "id" | "quote" | "note" | "start_offset" | "end_offset" | "prefix" | "suffix"
+>;
