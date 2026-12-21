@@ -2,8 +2,16 @@ import { lookup, type LookupAddress } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
-import { promisify } from "node:util";
-import { brotliDecompress, gunzip, inflate, inflateRaw } from "node:zlib";
+import {
+  createBrotliDecompress,
+  createGunzip,
+  createInflate,
+  createInflateRaw,
+  type BrotliDecompress,
+  type Gunzip,
+  type Inflate,
+  type InflateRaw,
+} from "node:zlib";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 5;
@@ -14,11 +22,9 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SCHEME_WITH_AUTHORITY = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
 const HOST_WITH_EXPLICIT_PORT = /^[^/?#\s]+:\d+(?:[/?#]|$)/;
 const BARE_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const DECOMPRESS_OPTIONS = { maxOutputLength: MAX_RESPONSE_BYTES };
 
-const gunzipAsync = promisify(gunzip);
-const inflateAsync = promisify(inflate);
-const inflateRawAsync = promisify(inflateRaw);
-const brotliDecompressAsync = promisify(brotliDecompress);
+type DecompressStream = Gunzip | Inflate | InflateRaw | BrotliDecompress;
 
 export class UrlSecurityError extends Error {
   constructor(message: string) {
@@ -178,7 +184,12 @@ export async function fetchSafeArticleHtml(
     let html: string | null = null;
     if (htmlResponse && response.body.length > 0) {
       try {
-        html = await decodeHtml(response.body, contentType, contentEncoding);
+        html = await decodeHtml(
+          response.body,
+          contentType,
+          contentEncoding,
+          deadline
+        );
       } catch {
         html = null;
       }
@@ -453,9 +464,10 @@ function isHtmlContentType(contentType: string | null): boolean {
 async function decodeHtml(
   body: Buffer,
   contentType: string | null,
-  contentEncoding: string | null
+  contentEncoding: string | null,
+  deadline: number
 ): Promise<string> {
-  const bytes = await decompressBody(body, contentEncoding);
+  const bytes = await decompressBody(body, contentEncoding, deadline);
   const charset =
     charsetFromContentType(contentType) ?? sniffHtmlCharset(bytes) ?? "utf-8";
   return decodeWithCharset(bytes, charset);
@@ -507,26 +519,154 @@ function decodeWithCharset(bytes: Buffer, charset: string): string {
 
 async function decompressBody(
   body: Buffer,
-  contentEncoding: string | null
+  contentEncoding: string | null,
+  deadline: number
 ): Promise<Buffer> {
-  const encoding = contentEncoding?.split(",")[0]?.trim().toLowerCase() ?? "";
-  if (!encoding || encoding === "identity") {
-    return body;
+  assertDecompressBudget(body.length, deadline);
+
+  const encodings = (contentEncoding ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value.length > 0 && value !== "identity");
+
+  let current = body;
+  for (const encoding of encodings.reverse()) {
+    current = await decompressOne(current, encoding, deadline);
+    assertDecompressBudget(current.length, deadline);
   }
+
+  return current;
+}
+
+async function decompressOne(
+  body: Buffer,
+  encoding: string,
+  deadline: number
+): Promise<Buffer> {
   if (encoding === "gzip" || encoding === "x-gzip") {
-    return gunzipAsync(body);
+    return decompressLimited(body, () => createGunzip(DECOMPRESS_OPTIONS), deadline);
   }
+
+  if (encoding === "br") {
+    return decompressLimited(
+      body,
+      () => createBrotliDecompress(DECOMPRESS_OPTIONS),
+      deadline
+    );
+  }
+
   if (encoding === "deflate") {
     try {
-      return await inflateAsync(body);
-    } catch {
-      return inflateRawAsync(body);
+      return await decompressLimited(
+        body,
+        () => createInflate(DECOMPRESS_OPTIONS),
+        deadline
+      );
+    } catch (error) {
+      if (error instanceof ArticleFetchError || !isDeflateFormatError(error)) {
+        throw error;
+      }
+      return decompressLimited(
+        body,
+        () => createInflateRaw(DECOMPRESS_OPTIONS),
+        deadline
+      );
     }
   }
-  if (encoding === "br") {
-    return brotliDecompressAsync(body);
+
+  throw new ArticleFetchError("Could not read that page.");
+}
+
+function decompressLimited(
+  body: Buffer,
+  createStream: () => DecompressStream,
+  deadline: number
+): Promise<Buffer> {
+  const remaining = remainingMs(deadline);
+  if (remaining <= 0) {
+    return Promise.reject(new ArticleFetchError("The request timed out."));
   }
-  return body;
+
+  return new Promise((resolve, reject) => {
+    const stream = createStream();
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const finish = (error: Error | null, value?: Buffer) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        stream.destroy();
+        reject(toDecompressError(error));
+        return;
+      }
+      resolve(value ?? Buffer.alloc(0));
+    };
+
+    const timer = setTimeout(() => {
+      finish(new ArticleFetchError("The request timed out."));
+    }, remaining);
+
+    stream.on("data", (chunk: Buffer | string) => {
+      if (remainingMs(deadline) <= 0) {
+        finish(new ArticleFetchError("The request timed out."));
+        return;
+      }
+
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buffer.length;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        finish(new ArticleFetchError("The page is too large to save."));
+        return;
+      }
+      chunks.push(buffer);
+    });
+
+    stream.on("error", (error: Error) => finish(error));
+    stream.on("end", () => {
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        finish(new ArticleFetchError("The page is too large to save."));
+        return;
+      }
+      finish(null, Buffer.concat(chunks, totalBytes));
+    });
+
+    stream.end(body);
+  });
+}
+
+function assertDecompressBudget(byteLength: number, deadline: number): void {
+  if (remainingMs(deadline) <= 0) {
+    throw new ArticleFetchError("The request timed out.");
+  }
+  if (byteLength > MAX_RESPONSE_BYTES) {
+    throw new ArticleFetchError("The page is too large to save.");
+  }
+}
+
+function toDecompressError(error: Error): Error {
+  if (error instanceof ArticleFetchError) {
+    return error;
+  }
+
+  const code = "code" in error ? String(error.code) : "";
+  if (code === "ERR_BUFFER_TOO_LARGE") {
+    return new ArticleFetchError("The page is too large to save.");
+  }
+
+  return error;
+}
+
+function isDeflateFormatError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    (error.code === "Z_DATA_ERROR" || error.code === "ERR_INVALID_ARG_TYPE")
+  );
 }
 
 export function isBlockedIpAddress(address: string): boolean {
