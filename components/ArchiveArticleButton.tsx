@@ -1,26 +1,26 @@
 "use client";
 
-import { markResourceConsumed } from "@/app/actions";
+import { archiveArticle } from "@/app/actions";
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 
-export const ResourceConsumedButton = ({
-  resourceId,
+export const ArchiveArticleButton = ({
+  articleId,
 }: {
-  resourceId: number;
+  articleId: string;
 }) => {
   const router = useRouter();
-  const handleConsumedClick = async (id: number) => {
-    await markResourceConsumed(id);
+  const handleArchiveClick = async (id: string) => {
+    await archiveArticle(id);
     router.refresh();
   };
   return (
     <button
-      onClick={() => handleConsumedClick(resourceId)}
+      onClick={() => handleArchiveClick(articleId)}
       className="flex flex-row items-center gap-1 text-teal-400"
     >
       <CheckIcon className="w-4 h-4" />
-      Consumed
+      Archive
     </button>
   );
 };

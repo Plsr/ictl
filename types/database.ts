@@ -1,0 +1,20 @@
+import type { Tables, TablesInsert, TablesUpdate } from "@/types/supabase";
+
+export type Article = Tables<"articles">;
+export type ArticleInsert = TablesInsert<"articles">;
+export type ArticleUpdate = TablesUpdate<"articles">;
+export type ArticleStatus = "unread" | "archived";
+
+export type Highlight = Tables<"highlights">;
+export type HighlightInsert = TablesInsert<"highlights">;
+export type HighlightUpdate = TablesUpdate<"highlights">;
+
+export type QueueArticle = Pick<
+  Article,
+  | "id"
+  | "url"
+  | "title"
+  | "site_name"
+  | "reading_time_minutes"
+  | "created_at"
+>;

@@ -21,3 +21,15 @@ Product direction lives in [`docs/SPEC.md`](docs/SPEC.md).
    ```
 
 3. Open [http://localhost:3000](http://localhost:3000).
+
+## Database
+
+Schema and Row Level Security policies live in [`supabase/migrations`](supabase/migrations). The live project is `ictl-v2`.
+
+Regenerate TypeScript types after a schema change:
+
+```bash
+npx supabase gen types typescript --project-id lstujvlcosqlsjcgfuzk --schema public > types/supabase.ts
+```
+
+Domain aliases for generated rows live in [`types/database.ts`](types/database.ts).
