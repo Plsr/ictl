@@ -18,9 +18,9 @@ export default async function AuthButton() {
   };
 
   return user ? (
-    <div className="flex items-center gap-4">
-      Hey, {user.email}!
-      <form action={signOut}>
+    <div className="flex items-center gap-3 min-w-0">
+      <span className="truncate">Hey, {user.email}!</span>
+      <form action={signOut} className="shrink-0">
         <button className="py-2 px-4 rounded-md no-underline bg-btn-background hover:bg-btn-background-hover">
           Logout
         </button>
