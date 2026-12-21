@@ -1,21 +1,35 @@
 import AuthButton from "../components/AuthButton";
 import { createClient } from "@/utils/supabase/server";
-import { ResourceListItem } from "@/components/ResourceListItem";
+import { ArticleListItem } from "@/components/ArticleListItem";
+import type { QueueArticle } from "@/types/database";
 import React from "react";
 
-const getData = async () => {
+const getQueue = async (): Promise<QueueArticle[]> => {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const { data } = await supabase
-    .from("resource")
-    .select("*")
-    .eq("consumed", false);
+  if (!user) {
+    return [];
+  }
 
-  return data;
+  const { data, error } = await supabase
+    .from("articles")
+    .select("id, url, title, site_name, reading_time_minutes, created_at")
+    .eq("user_id", user.id)
+    .eq("status", "unread")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
 };
 
 export default async function Index() {
-  const data = await getData();
+  const articles = await getQueue();
 
   return (
     <div className="flex-1 w-full flex flex-col items-center">
@@ -28,12 +42,18 @@ export default async function Index() {
         </div>
       </nav>
       <div className="mt-6 mb-12 flex flex-col gap-y-8 justify-start w-full max-w-3xl px-4">
-        {data?.map((resource) => (
-          <React.Fragment key={resource.id}>
-            <ResourceListItem resource={resource} />
-            <hr />
-          </React.Fragment>
-        ))}
+        {articles.length === 0 ? (
+          <p className="text-slate-500">
+            Your queue is empty. Saved articles will show up here.
+          </p>
+        ) : (
+          articles.map((article) => (
+            <React.Fragment key={article.id}>
+              <ArticleListItem article={article} />
+              <hr />
+            </React.Fragment>
+          ))
+        )}
       </div>
     </div>
   );
