@@ -2,11 +2,11 @@
 
 **ictl** ("I'll check that later") is a calm, personal read-it-later app. It combines **Instapaper's reader and highlights** with **Pinboard's archive and notes**.
 
-This document is the v1 source of truth for Christian and coding agents. Build from the sections below. Implementation work is tracked in the linked GitHub issues.
+This document is the v1 source of truth for building ictl. Build from the sections below. Implementation work is tracked in the linked GitHub issues.
 
 ## 1. Product vision
 
-ictl is a private place to save articles, read them well, and keep what mattered.
+ictl is a place to save articles, read them well, and keep what mattered.
 
 - Saving a URL takes one action.
 - Reading happens in a typeset in-app view, with the original page one click away.
@@ -143,7 +143,7 @@ Remove these from the current app as part of the v1 reshape:
 
 Non-goals for v1:
 
-- Social or sharing features
+- Social or sharing features (possible after v1)
 - Complex folder hierarchies
 - Browser extensions and mobile apps (possible after v1)
 - Tags, deferred to post-v1 ([#6](https://github.com/Plsr/ictl/issues/6))
