@@ -1,6 +1,7 @@
 import { ArticleBody } from "@/components/ArticleBody";
 import { ArticleNotes } from "@/components/ArticleNotes";
 import { HighlightsList } from "@/components/HighlightsList";
+import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
@@ -71,12 +72,15 @@ export default async function ArticlePage({
     <div className="w-full flex-1">
       <div className="sticky top-0 z-30 border-b border-foreground/10 bg-background/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm hover:bg-btn-background"
-          >
-            Back to Queue
-          </Link>
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href="/"
+              className="shrink-0 text-sm font-semibold tracking-tight"
+            >
+              ictl
+            </Link>
+            <NavLinks />
+          </div>
           <div className="flex flex-wrap items-center gap-1">
             <ReaderActions articleId={article.id} status={status} />
             {originalUrl ? (

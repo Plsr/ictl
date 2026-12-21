@@ -23,3 +23,12 @@ export type ReaderHighlight = Pick<
   Highlight,
   "id" | "quote" | "note" | "start_offset" | "end_offset" | "prefix" | "suffix"
 >;
+
+export type ArchiveHighlight = Pick<Highlight, "id" | "quote" | "note">;
+
+export type ArchiveArticle = Pick<
+  Article,
+  "id" | "url" | "title" | "site_name" | "notes" | "created_at" | "read_at"
+> & {
+  highlights: ArchiveHighlight[];
+};
