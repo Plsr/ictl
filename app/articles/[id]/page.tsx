@@ -70,7 +70,7 @@ export default async function ArticlePage({
   const author = article.author?.trim() || null;
 
   return (
-    <div className="w-full flex-1 scroll-pt-20">
+    <div className="w-full flex-1">
       <div className="sticky top-0 z-30 border-b border-foreground/10 bg-background/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex shrink-0 items-center gap-3">

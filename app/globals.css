@@ -29,10 +29,6 @@
   * {
     @apply border-foreground/20;
   }
-
-  html {
-    scroll-padding-top: 5rem;
-  }
 }
 
 .reader-serif {
