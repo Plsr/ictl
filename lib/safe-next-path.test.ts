@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { safeNextPath } from "./safe-next-path";
+import { safeNextPath, sanitizeNextPath } from "./safe-next-path";
 
 describe("safeNextPath", () => {
   it("keeps internal article paths", () => {
@@ -38,3 +38,25 @@ describe("safeNextPath", () => {
     assert.equal(safeNextPath(null), null);
   });
 });
+
+describe("sanitizeNextPath", () => {
+  it("keeps a quick-save return path whose query contains a URL", () => {
+    assert.equal(
+      sanitizeNextPath("/save?url=https://example.com"),
+      "/save?url=https://example.com",
+    );
+    assert.equal(
+      sanitizeNextPath("/save?url=https%3A%2F%2Fexample.com&title=Hello"),
+      "/save?url=https%3A%2F%2Fexample.com&title=Hello",
+    );
+  });
+
+  it("rejects open-redirect payloads", () => {
+    assert.equal(sanitizeNextPath("//evil.com"), null);
+    assert.equal(sanitizeNextPath("/\\evil.com"), null);
+    assert.equal(sanitizeNextPath("https://evil.com"), null);
+    assert.equal(sanitizeNextPath("https://evil.com/phish"), null);
+    assert.equal(sanitizeNextPath("/\\/evil.com"), null);
+  });
+});
+

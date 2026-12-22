@@ -1,7 +1,7 @@
 import { LoginForm } from "@/components/LoginForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Wordmark } from "@/components/Wordmark";
-import { safeNextPath } from "@/lib/safe-next-path";
+import { sanitizeNextPath } from "@/lib/safe-next-path";
 
 export default async function Login({
   searchParams,
@@ -9,7 +9,7 @@ export default async function Login({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
-  const nextPath = safeNextPath(next);
+  const nextPath = sanitizeNextPath(next);
 
   return (
     <div className="flex w-full flex-1 flex-col items-center justify-center px-4 py-12">

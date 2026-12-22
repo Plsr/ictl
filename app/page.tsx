@@ -3,6 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { ArticleListItem } from "@/components/ArticleListItem";
 import { SaveArticleForm } from "@/components/SaveArticleForm";
 import type { QueueArticle } from "@/types/database";
+import Link from "next/link";
 import React from "react";
 
 const getQueue = async (userId: string): Promise<QueueArticle[]> => {
@@ -36,6 +37,7 @@ export default async function Index() {
           <p className="font-serif text-lg text-muted">
             Sign in to save articles and see your queue.
           </p>
+          <SaveFromBrowserLink />
         </div>
       </div>
     );
@@ -61,7 +63,21 @@ export default async function Index() {
             ))}
           </div>
         )}
+        <SaveFromBrowserLink />
       </div>
     </div>
+  );
+}
+
+function SaveFromBrowserLink() {
+  return (
+    <p className="mt-16 text-sm text-muted">
+      <Link
+        href="/save"
+        className="underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
+      >
+        Save from browser
+      </Link>
+    </p>
   );
 }

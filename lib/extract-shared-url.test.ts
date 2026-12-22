@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { extractSharedUrl } from "./extract-shared-url";
+
+describe("extractSharedUrl", () => {
+  it("prefers a valid url param", () => {
+    assert.equal(
+      extractSharedUrl({
+        url: "https://example.com/article",
+        text: "https://other.example/ignored",
+      }),
+      "https://example.com/article",
+    );
+  });
+
+  it("reads the first http(s) URL from text when url is missing", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "Read this later https://example.com/story and https://second.example",
+      }),
+      "https://example.com/story",
+    );
+    assert.equal(
+      extractSharedUrl({
+        url: "",
+        text: "http://news.example/a",
+      }),
+      "http://news.example/a",
+    );
+  });
+
+  it("falls back to text when url is not a web URL", () => {
+    assert.equal(
+      extractSharedUrl({
+        url: "not a link",
+        text: "Shared: https://example.com/from-text",
+      }),
+      "https://example.com/from-text",
+    );
+  });
+
+  it("strips trailing punctuation from URLs found in text", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "See https://example.com/path).",
+      }),
+      "https://example.com/path",
+    );
+  });
+
+  it("rejects non-http schemes and empty payloads", () => {
+    assert.equal(extractSharedUrl({ url: "javascript:alert(1)" }), null);
+    assert.equal(extractSharedUrl({ url: "ftp://example.com/file" }), null);
+    assert.equal(extractSharedUrl({ text: "no link here" }), null);
+    assert.equal(extractSharedUrl({}), null);
+    assert.equal(extractSharedUrl({ url: null, text: null }), null);
+  });
+
+  it("trims whitespace around a bare shared URL", () => {
+    assert.equal(
+      extractSharedUrl({ url: "  https://example.com/trimmed  " }),
+      "https://example.com/trimmed",
+    );
+  });
+});
