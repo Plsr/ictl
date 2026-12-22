@@ -10,31 +10,32 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
   const originalUrl = safeHttpUrl(article.url);
   const site = siteLabel(article.site_name, article.url);
   const dateLabel = article.read_at
-    ? `Read ${format(new Date(article.read_at), "do MMM, yyyy")}`
-    : `Saved ${format(new Date(article.created_at), "do MMM, yyyy")}`;
+    ? `Read ${format(new Date(article.read_at), "d MMM yyyy")}`
+    : `Saved ${format(new Date(article.created_at), "d MMM yyyy")}`;
 
   return (
-    <article className="py-4">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <Link
-          href={`/articles/${article.id}`}
-          className="text-lg font-bold break-words hover:underline"
-        >
-          {article.title}
-        </Link>
-        {originalUrl ? (
-          <a
-            href={originalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-muted underline-offset-2 hover:underline"
-          >
-            Original
-          </a>
-        ) : null}
-      </div>
-      <p className="mt-1 text-sm text-muted">
+    <article className="py-5">
+      <Link
+        href={`/articles/${article.id}`}
+        className="font-serif text-[1.35rem] leading-snug font-medium break-words text-foreground underline-offset-4 hover:underline"
+      >
+        {article.title}
+      </Link>
+      <p className="mt-2 text-[11px] tracking-[0.08em] uppercase text-muted">
         {site} · {dateLabel}
+        {originalUrl ? (
+          <>
+            {" · "}
+            <a
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 hover:underline"
+            >
+              Original
+            </a>
+          </>
+        ) : null}
       </p>
       <ArchiveNoteEditor
         key={`${article.id}:${article.notes ?? ""}`}
@@ -42,10 +43,10 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
         notes={article.notes}
       />
       {article.highlights.length > 0 ? (
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-4 flex flex-col gap-3">
           {article.highlights.map((highlight) => (
-            <li key={highlight.id} className="border-l-2 border-accent pl-3">
-              <blockquote className="font-serif text-sm leading-relaxed break-words whitespace-pre-wrap">
+            <li key={highlight.id} className="border-l border-accent pl-3">
+              <blockquote className="font-serif text-[0.98rem] leading-relaxed break-words whitespace-pre-wrap">
                 {highlight.quote}
               </blockquote>
               {highlight.note ? (

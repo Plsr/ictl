@@ -6,13 +6,13 @@ import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
 import { ReaderRail } from "@/components/ReaderRail";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Wordmark } from "@/components/Wordmark";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { safeNextPath } from "@/lib/safe-next-path";
 import type { ArticleStatus, ReaderHighlight } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
 import { format } from "date-fns";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -74,19 +74,14 @@ export default async function ArticlePage({
   return (
     <div className="w-full flex-1">
       <div className="sticky top-0 z-30 border-b border-rule bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <div className="flex shrink-0 items-center gap-3">
-            <Link
-              href="/"
-              className="shrink-0 font-display text-lg tracking-tight"
-            >
-              ictl
-            </Link>
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex shrink-0 items-center gap-5">
+            <Wordmark />
             <NavLinks />
           </div>
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1">
             <ThemeToggle />
-            <AuthButton compact />
+            <AuthButton />
           </div>
         </div>
       </div>
@@ -94,26 +89,29 @@ export default async function ArticlePage({
       <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
         <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-10">
           <ReaderRail>
-            <header className="min-w-0">
-              <h1 className="font-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
+            <header className="min-w-0 xl:border-t xl:border-rule xl:pt-4">
+              <p className="mb-2 hidden text-[11px] tracking-[0.08em] uppercase text-muted xl:block">
+                {status === "archived" ? "Archive" : "Queue"}
+              </p>
+              <h1 className="font-serif text-3xl leading-tight font-medium tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
                 {article.title}
               </h1>
-              <p className="mt-3 text-sm leading-6 break-words text-muted xl:mt-2 xl:text-xs xl:leading-5">
+              <p className="mt-3 text-[11px] leading-5 tracking-[0.08em] uppercase break-words text-muted xl:mt-3">
                 {metaLine({
                   author,
                   site: siteLabel(article.site_name, article.url),
                   readingTime: readingTimeLabel(article.reading_time_minutes),
-                  saved: `Saved ${format(new Date(article.created_at), "do MMM, yyyy")}`,
+                  saved: `Saved ${format(new Date(article.created_at), "d MMM yyyy")}`,
                   archived: status === "archived",
                 })}
               </p>
               {originalUrl ? (
-                <div className="mt-3 flex flex-col items-start gap-1 xl:mt-2">
+                <div className="mt-3 flex flex-col items-start gap-1 border-t border-rule pt-3 xl:mt-3">
                   <a
                     href={originalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-surface hover:underline"
+                    className="inline-flex min-h-11 items-center text-sm text-muted underline-offset-4 hover:text-foreground hover:underline xl:min-h-0"
                   >
                     Original
                   </a>
@@ -135,7 +133,7 @@ export default async function ArticlePage({
                   </a>
                 </div>
               ) : null}
-              <div className="mt-4 xl:mt-3">
+              <div className="mt-3 border-t border-rule pt-3">
                 <ReaderActions articleId={article.id} status={status} />
               </div>
             </header>
@@ -149,7 +147,7 @@ export default async function ArticlePage({
             )}
 
             <section aria-labelledby="notes-heading" className="mt-14 border-t border-rule pt-8">
-              <h2 id="notes-heading" className="text-lg font-semibold tracking-tight">
+              <h2 id="notes-heading" className="font-serif text-xl font-medium tracking-tight">
                 Notes & Summary
               </h2>
               <p className="mt-1 mb-4 text-sm text-muted">
@@ -163,7 +161,7 @@ export default async function ArticlePage({
             </section>
 
             <section aria-labelledby="highlights-heading" className="mt-10">
-              <h2 id="highlights-heading" className="mb-4 text-lg font-semibold tracking-tight">
+              <h2 id="highlights-heading" className="mb-4 font-serif text-xl font-medium tracking-tight">
                 Highlights
               </h2>
               <HighlightsList
@@ -181,8 +179,8 @@ export default async function ArticlePage({
 
 function Fallback({ originalUrl }: { originalUrl: string | null }) {
   return (
-    <div className="rounded-lg border border-rule bg-surface px-5 py-6">
-      <p className="text-lg leading-relaxed">
+    <div className="border border-rule px-5 py-6">
+      <p className="font-serif text-lg leading-relaxed">
         A readable version of this page could not be extracted.
       </p>
       <p className="mt-2 text-sm leading-6 text-muted">
@@ -193,7 +191,7 @@ function Fallback({ originalUrl }: { originalUrl: string | null }) {
           href={originalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-5 inline-flex min-h-11 items-center rounded-md bg-btn-background px-4 py-2 text-sm font-medium hover:bg-btn-background-hover"
+          className="mt-5 inline-flex min-h-11 items-center text-sm text-accent underline-offset-4 hover:underline"
         >
           Open original article
         </a>

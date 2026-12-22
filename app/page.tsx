@@ -30,10 +30,12 @@ export default async function Index() {
 
   if (!user) {
     return (
-      <div className="flex-1 w-full flex flex-col items-center">
+      <div className="flex w-full flex-1 flex-col items-center">
         <AppNav />
-        <div className="mt-6 mb-12 flex flex-col gap-y-8 justify-start w-full max-w-3xl px-4">
-          <p className="text-muted">Sign in to save articles and see your queue.</p>
+        <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start gap-y-8 px-4">
+          <p className="font-serif text-lg text-muted">
+            Sign in to save articles and see your queue.
+          </p>
         </div>
       </div>
     );
@@ -42,21 +44,22 @@ export default async function Index() {
   const articles = await getQueue(user.id);
 
   return (
-    <div className="flex-1 w-full flex flex-col items-center">
+    <div className="flex w-full flex-1 flex-col items-center">
       <AppNav />
-      <div className="mt-6 mb-12 flex flex-col gap-y-8 justify-start w-full max-w-3xl px-4">
+      <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start px-4">
         <SaveArticleForm />
         {articles.length === 0 ? (
-          <p className="text-muted">
+          <p className="mt-10 font-serif text-lg text-muted">
             Your queue is empty. Paste a link above to save your first article.
           </p>
         ) : (
-          articles.map((article) => (
-            <React.Fragment key={article.id}>
-              <ArticleListItem article={article} />
-              <hr />
-            </React.Fragment>
-          ))
+          <div className="mt-8 divide-y divide-rule">
+            {articles.map((article) => (
+              <React.Fragment key={article.id}>
+                <ArticleListItem article={article} />
+              </React.Fragment>
+            ))}
+          </div>
         )}
       </div>
     </div>

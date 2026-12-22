@@ -26,6 +26,14 @@ export function nextTheme(current: ThemeName): ThemeName {
   return current === "evening" ? "light" : "evening";
 }
 
+export function themeToggleLabel(current: ThemeName): "Paper" | "Evening" {
+  return nextTheme(current) === "evening" ? "Evening" : "Paper";
+}
+
+export function themeToggleAriaLabel(current: ThemeName): string {
+  return `Switch to ${themeToggleLabel(current)} theme`;
+}
+
 export function readStoredTheme(
   storage: Pick<Storage, "getItem"> | null | undefined,
 ): string | null {

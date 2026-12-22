@@ -119,13 +119,13 @@ export function HighlightsList({
                       maxLength={NOTE_MAX}
                       disabled={isPending}
                       placeholder="Optional note"
-                      className="w-full rounded-md border bg-inherit px-3 py-2 text-base"
+                      className="w-full border border-rule bg-transparent px-3 py-2 text-base outline-none focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
                     />
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-4">
                       <button
                         type="submit"
                         disabled={isPending}
-                        className="rounded-md bg-btn-background px-3 py-1.5 text-sm hover:bg-btn-background-hover disabled:opacity-60"
+                        className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
                       >
                         {isPending ? "Saving…" : "Save note"}
                       </button>
@@ -133,7 +133,7 @@ export function HighlightsList({
                         type="button"
                         onClick={() => cancelEdit(highlight.id)}
                         disabled={isPending}
-                        className="rounded-md px-3 py-1.5 text-sm hover:bg-btn-background disabled:opacity-60"
+                        className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
                       >
                         Cancel
                       </button>
@@ -144,12 +144,12 @@ export function HighlightsList({
                     {highlight.note ? (
                       <p className="mt-1 text-sm text-muted">{highlight.note}</p>
                     ) : null}
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-2 flex flex-wrap gap-4">
                       <button
                         type="button"
                         onClick={() => startEdit(highlight)}
                         disabled={isPending}
-                        className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface disabled:opacity-60"
+                        className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
                       >
                         Edit note
                       </button>
@@ -157,7 +157,7 @@ export function HighlightsList({
                         type="button"
                         onClick={() => remove(highlight.id)}
                         disabled={isPending}
-                        className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface hover:text-accent disabled:opacity-60"
+                        className="text-sm text-muted underline-offset-4 hover:text-accent hover:underline disabled:opacity-60"
                       >
                         Delete
                       </button>

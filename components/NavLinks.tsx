@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 
 const linkClass = (active: boolean) =>
   [
-    "inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm",
+    "inline-flex min-h-11 items-center px-1 py-1.5 text-sm underline-offset-4",
     active
-      ? "font-semibold text-foreground"
-      : "text-muted hover:bg-surface hover:text-foreground",
+      ? "text-foreground underline"
+      : "text-muted hover:text-foreground hover:underline",
   ].join(" ");
 
 export function NavLinks() {
@@ -17,7 +17,7 @@ export function NavLinks() {
   const archiveActive = pathname === "/archive";
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-3">
       <Link
         href="/"
         aria-current={queueActive ? "page" : undefined}

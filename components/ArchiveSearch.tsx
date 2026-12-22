@@ -12,7 +12,7 @@ export function ArchiveSearch({ query }: { query: string }) {
 
   return (
     <form
-      className="flex flex-row gap-2"
+      className="flex flex-col gap-3 border-b border-rule pb-3 focus-within:border-accent sm:flex-row sm:items-end"
       action="/archive"
       method="get"
       onSubmit={(event) => {
@@ -29,21 +29,21 @@ export function ArchiveSearch({ query }: { query: string }) {
         type="search"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Search archive"
+        placeholder="Search titles, notes, and highlights"
         autoComplete="off"
-        className="min-w-0 flex-1 rounded-md border bg-inherit px-4 py-2 text-base"
+        className="min-w-0 flex-1 border-0 bg-transparent px-0 py-2 font-serif text-lg text-foreground outline-none placeholder:text-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
       />
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 items-center gap-4 sm:pb-2">
         <button
           type="submit"
-          className="rounded-md bg-btn-background px-4 py-2 text-sm font-medium hover:bg-btn-background-hover"
+          className="text-sm text-accent underline-offset-4 hover:underline"
         >
           Search
         </button>
         {active ? (
           <Link
             href="/archive"
-            className="inline-flex items-center rounded-md px-3 py-2 text-sm hover:bg-btn-background"
+            className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
           >
             Clear
           </Link>

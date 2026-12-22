@@ -42,10 +42,10 @@ export default async function ArchivePage({
   return (
     <div className="flex w-full flex-1 flex-col items-center">
       <AppNav />
-      <div className="mt-6 mb-12 flex w-full max-w-3xl flex-col justify-start gap-y-6 px-4">
+      <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start px-4">
         <ArchiveSearch key={query} query={query} />
         {articles.length === 0 ? (
-          <p className="text-muted">
+          <p className="mt-10 font-serif text-lg text-muted">
             Nothing archived yet. Finish an article in the{" "}
             <Link href="/" className="underline-offset-2 hover:underline">
               Queue
@@ -53,24 +53,25 @@ export default async function ArchivePage({
             to keep it here.
           </p>
         ) : visible.length === 0 ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-muted">
+          <div className="mt-10 flex flex-col gap-3">
+            <p className="font-serif text-lg text-muted">
               No archived articles match “{query}”.
             </p>
             <Link
               href="/archive"
-              className="self-start rounded-md bg-btn-background px-3 py-1.5 text-sm font-medium hover:bg-btn-background-hover"
+              className="self-start text-sm text-accent underline-offset-4 hover:underline"
             >
               Clear search
             </Link>
           </div>
         ) : (
-          visible.map((article) => (
-            <React.Fragment key={article.id}>
-              <ArchiveEntry article={article} />
-              <hr />
-            </React.Fragment>
-          ))
+          <div className="mt-8 divide-y divide-rule">
+            {visible.map((article) => (
+              <React.Fragment key={article.id}>
+                <ArchiveEntry article={article} />
+              </React.Fragment>
+            ))}
+          </div>
         )}
       </div>
     </div>

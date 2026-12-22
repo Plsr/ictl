@@ -6,6 +6,8 @@ import {
   THEME_STORAGE_KEY,
   isThemeName,
   nextTheme,
+  themeToggleAriaLabel,
+  themeToggleLabel,
   readStoredTheme,
   resolveTheme,
   themeFromPrefersDark,
@@ -98,6 +100,15 @@ describe("nextTheme", () => {
   it("toggles between light and evening", () => {
     assert.equal(nextTheme("light"), "evening");
     assert.equal(nextTheme("evening"), "light");
+  });
+});
+
+describe("themeToggleLabel", () => {
+  it("shows the destination mode rather than the current theme", () => {
+    assert.equal(themeToggleLabel("light"), "Evening");
+    assert.equal(themeToggleLabel("evening"), "Paper");
+    assert.equal(themeToggleAriaLabel("light"), "Switch to Evening theme");
+    assert.equal(themeToggleAriaLabel("evening"), "Switch to Paper theme");
   });
 });
 
