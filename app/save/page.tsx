@@ -6,7 +6,7 @@ import { sanitizeNextPath } from "@/lib/safe-next-path";
 import {
   firstSearchParam,
   hasSaveQuery,
-  savePathFromParams,
+  saveLoginNextPath,
   type SaveSearchParams,
 } from "@/lib/save-path";
 import { createClient } from "@/utils/supabase/server";
@@ -30,7 +30,7 @@ export default async function SavePage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const nextPath = sanitizeNextPath(savePathFromParams(params)) ?? "/save";
+    const nextPath = sanitizeNextPath(saveLoginNextPath(params)) ?? "/save";
     redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
 

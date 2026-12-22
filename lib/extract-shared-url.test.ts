@@ -29,6 +29,27 @@ describe("extractSharedUrl", () => {
     );
   });
 
+  it("does not swallow trailing text after a leading URL", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "https://example.com/story Read this later",
+      }),
+      "https://example.com/story",
+    );
+    assert.equal(
+      extractSharedUrl({
+        text: "https://example.com/story\nMore notes",
+      }),
+      "https://example.com/story",
+    );
+    assert.equal(
+      extractSharedUrl({
+        url: "https://example.com/story Read this later",
+      }),
+      "https://example.com/story",
+    );
+  });
+
   it("falls back to text when url is not a web URL", () => {
     assert.equal(
       extractSharedUrl({
@@ -39,12 +60,39 @@ describe("extractSharedUrl", () => {
     );
   });
 
-  it("strips trailing punctuation from URLs found in text", () => {
+  it("strips unmatched trailing punctuation from URLs found in text", () => {
     assert.equal(
       extractSharedUrl({
         text: "See https://example.com/path).",
       }),
       "https://example.com/path",
+    );
+    assert.equal(
+      extractSharedUrl({
+        text: "See https://example.com/path]",
+      }),
+      "https://example.com/path",
+    );
+  });
+
+  it("keeps balanced trailing parentheses and brackets", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "See https://en.wikipedia.org/wiki/Next.js_(framework)",
+      }),
+      "https://en.wikipedia.org/wiki/Next.js_(framework)",
+    );
+    assert.equal(
+      extractSharedUrl({
+        url: "https://en.wikipedia.org/wiki/Next.js_(framework)",
+      }),
+      "https://en.wikipedia.org/wiki/Next.js_(framework)",
+    );
+    assert.equal(
+      extractSharedUrl({
+        text: "See https://example.com/path[draft]",
+      }),
+      "https://example.com/path[draft]",
     );
   });
 

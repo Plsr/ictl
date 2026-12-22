@@ -1,5 +1,5 @@
 const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
-const TRAILING_PUNCTUATION = /[),.;:!?]+$/;
+const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
 
 /**
  * First valid http(s) URL from a Web Share Target or bookmarklet payload.
@@ -25,9 +25,11 @@ function firstHttpUrl(value: string | null | undefined): string | null {
     return null;
   }
 
-  const direct = normalizeHttpUrl(trimmed);
-  if (direct) {
-    return direct;
+  if (!/\s/.test(trimmed)) {
+    const direct = normalizeHttpUrl(stripTrailingPunctuation(trimmed));
+    if (direct) {
+      return direct;
+    }
   }
 
   const matches = trimmed.match(HTTP_URL_PATTERN) ?? [];
@@ -42,7 +44,27 @@ function firstHttpUrl(value: string | null | undefined): string | null {
 }
 
 function stripTrailingPunctuation(value: string): string {
-  return value.replace(TRAILING_PUNCTUATION, "");
+  let result = value.replace(TRAILING_PUNCTUATION, "");
+
+  while (result.endsWith(")") && countChar(result, ")") > countChar(result, "(")) {
+    result = result.slice(0, -1).replace(TRAILING_PUNCTUATION, "");
+  }
+
+  while (result.endsWith("]") && countChar(result, "]") > countChar(result, "[")) {
+    result = result.slice(0, -1).replace(TRAILING_PUNCTUATION, "");
+  }
+
+  return result;
+}
+
+function countChar(value: string, char: string): number {
+  let count = 0;
+  for (const current of value) {
+    if (current === char) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 function normalizeHttpUrl(value: string): string | null {
