@@ -3,6 +3,7 @@
 import {
   interpretSignUpResult,
   mapAuthError,
+  nextAuthAttempt,
   parseAuthIntent,
   readFormString,
   validateAuthFields,
@@ -14,9 +15,10 @@ import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 
 export async function authenticate(
-  _prevState: AuthFormState,
+  prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  const attempt = nextAuthAttempt(prevState);
   const intent = parseAuthIntent(formData.get("intent"));
   const email = readFormString(formData.get("email")).trim();
   const password = readFormString(formData.get("password"));
@@ -25,7 +27,14 @@ export async function authenticate(
 
   const validationError = validateAuthFields(email, password, intent);
   if (validationError) {
-    return { status: "error", intent, message: validationError, email, password };
+    return {
+      status: "error",
+      intent,
+      message: validationError,
+      email,
+      password,
+      attempt,
+    };
   }
 
   try {
@@ -44,6 +53,7 @@ export async function authenticate(
           message: mapAuthError(error, intent),
           email,
           password,
+          attempt,
         };
       }
 
@@ -71,6 +81,7 @@ export async function authenticate(
         message: mapAuthError(error, intent),
         email,
         password,
+        attempt,
       };
     }
 
@@ -91,6 +102,7 @@ export async function authenticate(
         message: outcome.message,
         email,
         password,
+        attempt,
       };
     }
 
@@ -99,6 +111,7 @@ export async function authenticate(
       intent: "signup",
       message: outcome.message,
       email,
+      attempt,
     };
   } catch (error) {
     unstable_rethrow(error);
@@ -111,6 +124,7 @@ export async function authenticate(
       ),
       email,
       password,
+      attempt,
     };
   }
 }

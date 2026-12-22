@@ -3,17 +3,28 @@ export const MIN_PASSWORD_LENGTH = 6;
 export type AuthIntent = "signin" | "signup";
 
 export type AuthFormState =
-  | { status: "idle" }
+  | { status: "idle"; attempt?: number }
   | {
       status: "error";
       intent: AuthIntent;
       message: string;
       email: string;
       password: string;
+      attempt: number;
     }
-  | { status: "success"; intent: "signup"; message: string; email: string };
+  | {
+      status: "success";
+      intent: "signup";
+      message: string;
+      email: string;
+      attempt: number;
+    };
 
-export const AUTH_FORM_IDLE: AuthFormState = { status: "idle" };
+export const AUTH_FORM_IDLE: AuthFormState = { status: "idle", attempt: 0 };
+
+export function nextAuthAttempt(prevState: AuthFormState): number {
+  return (prevState.attempt ?? 0) + 1;
+}
 
 export type AuthErrorLike = {
   message?: string | null;
@@ -213,6 +224,39 @@ export function passwordAfterSignupSuccessEdit(
   typedPassword: string,
 ): string {
   return typedPassword.length > 0 ? typedPassword : clearedPassword;
+}
+
+export type SignupSuccessUi = {
+  handledAttempt: number | null;
+  dismissedAttempt: number | null;
+  email: string;
+  password: string;
+};
+
+export function applySignupSuccess(
+  ui: SignupSuccessUi,
+  state: Extract<AuthFormState, { status: "success" }>,
+): SignupSuccessUi & { showBanner: boolean } {
+  if (ui.handledAttempt === state.attempt) {
+    return {
+      ...ui,
+      showBanner: ui.dismissedAttempt !== state.attempt,
+    };
+  }
+
+  const next = preservedLoginFields({
+    email: state.email,
+    password: ui.password,
+    outcome: "success",
+  });
+
+  return {
+    handledAttempt: state.attempt,
+    dismissedAttempt: null,
+    email: next.email,
+    password: next.password,
+    showBanner: true,
+  };
 }
 
 function passwordRequirementMessage(rawMessage: string | null | undefined): string {

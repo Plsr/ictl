@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applySignupSuccess,
   existingAccountGuidance,
   idleSubmitLabel,
   interpretSignUpResult,
+  nextAuthAttempt,
   passwordAfterSignupSuccessEdit,
   preservedLoginFields,
   isObfuscatedExistingUser,
@@ -195,5 +197,47 @@ describe("preservedLoginFields", () => {
     assert.equal(cleared.password, "");
     assert.equal(passwordAfterSignupSuccessEdit(cleared.password, "n"), "n");
     assert.equal(passwordAfterSignupSuccessEdit(cleared.password, "new-secret"), "new-secret");
+  });
+});
+
+describe("applySignupSuccess", () => {
+  it("clears the password and shows the banner for two identical consecutive successes", () => {
+    const message = signUpConfirmationMessage("reader@example.com");
+    const firstState = {
+      status: "success" as const,
+      intent: "signup" as const,
+      message,
+      email: "reader@example.com",
+      attempt: nextAuthAttempt({ status: "idle", attempt: 0 }),
+    };
+    const first = applySignupSuccess(
+      {
+        handledAttempt: null,
+        dismissedAttempt: null,
+        email: "reader@example.com",
+        password: "secret1",
+      },
+      firstState,
+    );
+
+    assert.equal(first.password, "");
+    assert.equal(first.showBanner, true);
+
+    const second = applySignupSuccess(
+      {
+        handledAttempt: first.handledAttempt,
+        dismissedAttempt: first.handledAttempt,
+        email: first.email,
+        password: "new-secret",
+      },
+      {
+        ...firstState,
+        attempt: nextAuthAttempt(firstState),
+      },
+    );
+
+    assert.equal(second.password, "");
+    assert.equal(second.showBanner, true);
+    assert.equal(second.handledAttempt, 2);
   });
 });

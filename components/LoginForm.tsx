@@ -3,9 +3,9 @@
 import { authenticate } from "@/app/login/actions";
 import {
   AUTH_FORM_IDLE,
+  applySignupSuccess,
   idleSubmitLabel,
   pendingSubmitLabel,
-  preservedLoginFields,
   type AuthIntent,
 } from "@/lib/auth-feedback";
 import { useActionState, useState } from "react";
@@ -17,35 +17,29 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
   const [intent, setIntent] = useState<AuthIntent>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [clearedSuccessMessage, setClearedSuccessMessage] = useState<string | null>(
-    null,
-  );
-  const [successDismissed, setSuccessDismissed] = useState(false);
+  const [handledAttempt, setHandledAttempt] = useState<number | null>(null);
+  const [dismissedAttempt, setDismissedAttempt] = useState<number | null>(null);
   const [state, formAction, pending] = useActionState(authenticate, AUTH_FORM_IDLE);
-  const showingSuccess =
-    state.status === "success" && intent === "signup" && !successDismissed;
   const showingError = state.status === "error" && state.intent === intent;
+  let showingSuccess = false;
 
-  if (state.status === "success" && clearedSuccessMessage !== state.message) {
-    const next = preservedLoginFields({
-      email: state.email,
-      password,
-      outcome: "success",
-    });
-    setClearedSuccessMessage(state.message);
-    setSuccessDismissed(false);
-    setEmail(next.email);
-    setPassword(next.password);
-  }
-
-  if (state.status !== "success" && clearedSuccessMessage !== null) {
-    setClearedSuccessMessage(null);
-    setSuccessDismissed(false);
+  if (state.status === "success") {
+    const next = applySignupSuccess(
+      { handledAttempt, dismissedAttempt, email, password },
+      state,
+    );
+    showingSuccess = intent === "signup" && next.showBanner;
+    if (handledAttempt !== next.handledAttempt) {
+      setHandledAttempt(next.handledAttempt);
+      setDismissedAttempt(next.dismissedAttempt);
+      setEmail(next.email);
+      setPassword(next.password);
+    }
   }
 
   const dismissSuccess = () => {
     if (state.status === "success") {
-      setSuccessDismissed(true);
+      setDismissedAttempt(state.attempt);
     }
   };
 
@@ -134,12 +128,12 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
           {pending ? pendingSubmitLabel(intent) : idleSubmitLabel(intent)}
         </button>
 
-        {showingError ? (
+        {showingError && state.status === "error" ? (
           <p className="text-sm leading-6 text-accent" role="alert">
             {state.message}
           </p>
         ) : null}
-        {showingSuccess ? (
+        {showingSuccess && state.status === "success" ? (
           <p className="border-t border-rule pt-4 text-sm leading-6 text-foreground" role="status">
             {state.message}
           </p>
