@@ -4,6 +4,7 @@ import {
   existingAccountGuidance,
   idleSubmitLabel,
   interpretSignUpResult,
+  passwordAfterSignupSuccessEdit,
   preservedLoginFields,
   isObfuscatedExistingUser,
   mapAuthError,
@@ -183,5 +184,16 @@ describe("preservedLoginFields", () => {
       }),
       { email: "reader@example.com", password: "" },
     );
+  });
+
+  it("keeps a newly typed password after sign-up success is cleared once", () => {
+    const cleared = preservedLoginFields({
+      email: "reader@example.com",
+      password: "secret1",
+      outcome: "success",
+    });
+    assert.equal(cleared.password, "");
+    assert.equal(passwordAfterSignupSuccessEdit(cleared.password, "n"), "n");
+    assert.equal(passwordAfterSignupSuccessEdit(cleared.password, "new-secret"), "new-secret");
   });
 });

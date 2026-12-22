@@ -5,6 +5,7 @@ import {
   AUTH_FORM_IDLE,
   idleSubmitLabel,
   pendingSubmitLabel,
+  preservedLoginFields,
   type AuthIntent,
 } from "@/lib/auth-feedback";
 import { useActionState, useState } from "react";
@@ -16,9 +17,37 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
   const [intent, setIntent] = useState<AuthIntent>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [clearedSuccessMessage, setClearedSuccessMessage] = useState<string | null>(
+    null,
+  );
+  const [successDismissed, setSuccessDismissed] = useState(false);
   const [state, formAction, pending] = useActionState(authenticate, AUTH_FORM_IDLE);
-  const showingSuccess = state.status === "success" && intent === "signup";
+  const showingSuccess =
+    state.status === "success" && intent === "signup" && !successDismissed;
   const showingError = state.status === "error" && state.intent === intent;
+
+  if (state.status === "success" && clearedSuccessMessage !== state.message) {
+    const next = preservedLoginFields({
+      email: state.email,
+      password,
+      outcome: "success",
+    });
+    setClearedSuccessMessage(state.message);
+    setSuccessDismissed(false);
+    setEmail(next.email);
+    setPassword(next.password);
+  }
+
+  if (state.status !== "success" && clearedSuccessMessage !== null) {
+    setClearedSuccessMessage(null);
+    setSuccessDismissed(false);
+  }
+
+  const dismissSuccess = () => {
+    if (state.status === "success") {
+      setSuccessDismissed(true);
+    }
+  };
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -61,7 +90,10 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
             placeholder="you@example.com"
             required
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              dismissSuccess();
+              setEmail(event.target.value);
+            }}
             readOnly={pending}
             className={fieldClass}
           />
@@ -79,8 +111,11 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
             placeholder="••••••••"
             required
             minLength={intent === "signup" ? 6 : undefined}
-            value={showingSuccess ? "" : password}
-            onChange={(event) => setPassword(event.target.value)}
+            value={password}
+            onChange={(event) => {
+              dismissSuccess();
+              setPassword(event.target.value);
+            }}
             readOnly={pending}
             className={fieldClass}
           />

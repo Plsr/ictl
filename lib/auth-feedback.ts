@@ -208,6 +208,13 @@ export function preservedLoginFields({
   return { email, password };
 }
 
+export function passwordAfterSignupSuccessEdit(
+  clearedPassword: string,
+  typedPassword: string,
+): string {
+  return typedPassword.length > 0 ? typedPassword : clearedPassword;
+}
+
 function passwordRequirementMessage(rawMessage: string | null | undefined): string {
   const message = rawMessage?.trim();
   if (message && /password/i.test(message) && message.length <= 160) {
