@@ -55,7 +55,6 @@ export function ArchiveEntry({
         ) : null}
       </p>
       <ArchiveEditors
-        key={`${article.id}:${article.notes ?? ""}:${tags.join(",")}`}
         articleId={article.id}
         notes={article.notes}
         tags={tags}

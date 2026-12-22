@@ -18,12 +18,14 @@ export function TagEditor({
   destination,
   archiveQuery = "",
   compact = false,
+  onPendingChange,
 }: {
   articleId: string;
   tags: string[];
   destination: "queue" | "archive";
   archiveQuery?: string;
   compact?: boolean;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const hrefForTag = (tag: string) =>
     destination === "archive"
@@ -31,6 +33,12 @@ export function TagEditor({
       : queuePathWithTag(tag);
   const router = useRouter();
   const { isPending, error, setError, run } = useServerAction();
+
+  useEffect(() => {
+    onPendingChange?.(isPending);
+    return () => onPendingChange?.(false);
+  }, [isPending, onPendingChange]);
+
   const [draft, setDraft] = useState("");
   const [currentTags, setCurrentTags] = useState(tags);
   const tagsKey = tags.join("\0");

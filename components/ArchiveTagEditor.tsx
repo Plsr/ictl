@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { TagEditor } from "./TagEditor";
 
 export function useArchiveTagEditor({
@@ -13,6 +13,10 @@ export function useArchiveTagEditor({
   archiveQuery: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const onPendingChange = useCallback((pending: boolean) => {
+    setSaving(pending);
+  }, []);
 
   const trigger = editing ? null : (
     <button
@@ -32,11 +36,13 @@ export function useArchiveTagEditor({
         destination="archive"
         archiveQuery={archiveQuery}
         compact
+        onPendingChange={onPendingChange}
       />
       <button
         type="button"
         onClick={() => setEditing(false)}
-        className="self-start text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+        disabled={saving}
+        className="self-start text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
       >
         Done
       </button>
