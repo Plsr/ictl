@@ -5,7 +5,9 @@ import {
   beginProgressSave,
   createProgressSaveQueue,
   finishProgressSave,
+  isCurrentSaveGeneration,
   queueProgressSave,
+  shouldDrainQueueAfterSave,
 } from "./reading-progress-save";
 
 describe("queueProgressSave", () => {
@@ -21,7 +23,7 @@ describe("queueProgressSave", () => {
 });
 
 describe("finishProgressSave", () => {
-  it("keeps pending progress after a failed save so it can retry", () => {
+  it("keeps pending progress after a failed save so it can retry later", () => {
     let queue = queueProgressSave(createProgressSaveQueue(40), 58);
     const started = beginProgressSave(queue);
     assert.equal(started.value, 58);
@@ -29,6 +31,20 @@ describe("finishProgressSave", () => {
     queue = finishProgressSave(started.queue, 58, false);
     assert.equal(queue.lastSaved, 40);
     assert.equal(queue.pending, 58);
+    assert.equal(queue.inFlight, null);
+    assert.equal(shouldDrainQueueAfterSave(false, queue), false);
+  });
+
+  it("does not restore a cancelled in-flight value after that save fails", () => {
+    let queue = queueProgressSave(createProgressSaveQueue(40), 58);
+    queue = beginProgressSave(queue).queue;
+    queue = queueProgressSave(queue, 40);
+    assert.equal(queue.pending, null);
+    assert.equal(queue.clearedWhileInFlight, true);
+
+    queue = finishProgressSave(queue, 58, false);
+    assert.equal(queue.lastSaved, 40);
+    assert.equal(queue.pending, null);
     assert.equal(queue.inFlight, null);
   });
 
@@ -38,6 +54,32 @@ describe("finishProgressSave", () => {
     queue = finishProgressSave(started.queue, 58, true);
     assert.equal(queue.lastSaved, 58);
     assert.equal(queue.pending, null);
+  });
+});
+
+describe("shouldDrainQueueAfterSave", () => {
+  it("does not immediately retry a failed save", () => {
+    let queue = queueProgressSave(createProgressSaveQueue(40), 58);
+    queue = beginProgressSave(queue).queue;
+    queue = finishProgressSave(queue, 58, false);
+    assert.equal(shouldDrainQueueAfterSave(false, queue), false);
+  });
+
+  it("drains a newer pending value only after the previous save succeeds", () => {
+    let queue = queueProgressSave(createProgressSaveQueue(40), 50);
+    queue = beginProgressSave(queue).queue;
+    queue = queueProgressSave(queue, 70);
+    queue = finishProgressSave(queue, 50, true);
+    assert.equal(shouldDrainQueueAfterSave(true, queue), true);
+    assert.equal(beginProgressSave(queue).value, 70);
+  });
+});
+
+describe("isCurrentSaveGeneration", () => {
+  it("ignores stale or aborted save completions", () => {
+    assert.equal(isCurrentSaveGeneration(1, 1, false), true);
+    assert.equal(isCurrentSaveGeneration(1, 2, false), false);
+    assert.equal(isCurrentSaveGeneration(2, 2, true), false);
   });
 });
 

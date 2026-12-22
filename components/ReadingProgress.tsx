@@ -12,7 +12,9 @@ import {
   beginProgressSave,
   createProgressSaveQueue,
   finishProgressSave,
+  isCurrentSaveGeneration,
   queueProgressSave,
+  shouldDrainQueueAfterSave,
   type ProgressSaveQueue,
 } from "@/lib/reading-progress-save";
 import { useEffect, useRef, useState } from "react";
@@ -105,6 +107,14 @@ export function ReadingProgress({
       abortRef.current?.abort();
       const controller = keepalive ? null : new AbortController();
       abortRef.current = controller;
+      let succeeded = false;
+
+      const isCurrent = () =>
+        isCurrentSaveGeneration(
+          generation,
+          sendGenerationRef.current,
+          Boolean(controller?.signal.aborted),
+        );
 
       try {
         const response = await fetch(articlePath, {
@@ -114,16 +124,17 @@ export function ReadingProgress({
           keepalive,
           signal: controller?.signal,
         });
-        if (generation !== sendGenerationRef.current) {
+        if (!isCurrent()) {
           return;
         }
+        succeeded = response.ok;
         queueRef.current = finishProgressSave(
           queueRef.current,
           next,
           response.ok,
         );
       } catch (error) {
-        if (generation !== sendGenerationRef.current) {
+        if (!isCurrent()) {
           return;
         }
         if (error instanceof DOMException && error.name === "AbortError") {
@@ -131,10 +142,13 @@ export function ReadingProgress({
         }
         queueRef.current = finishProgressSave(queueRef.current, next, false);
       } finally {
-        if (generation !== sendGenerationRef.current) {
+        if (!isCurrent()) {
           return;
         }
         abortRef.current = null;
+        if (!shouldDrainQueueAfterSave(succeeded, queueRef.current)) {
+          return;
+        }
         const started = beginProgressSave(queueRef.current);
         queueRef.current = started.queue;
         if (started.value !== null) {
@@ -291,9 +305,10 @@ export function ReadingProgress({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) {
-        markUserIntent();
+      if (!SCROLL_KEYS.has(event.key) || isEditableTarget(event.target)) {
+        return;
       }
+      markUserIntent();
     };
 
     const onScroll = () => {
@@ -327,8 +342,7 @@ export function ReadingProgress({
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", markUserIntent, { passive: true });
-    window.addEventListener("touchstart", markUserIntent, { passive: true });
-    window.addEventListener("pointerdown", markUserIntent);
+    window.addEventListener("touchmove", markUserIntent, { passive: true });
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -338,12 +352,14 @@ export function ReadingProgress({
       resizeObserver?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", markUserIntent);
-      window.removeEventListener("touchstart", markUserIntent);
-      window.removeEventListener("pointerdown", markUserIntent);
+      window.removeEventListener("touchmove", markUserIntent);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       history.scrollRestoration = previousRestoration;
+      sendGenerationRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
       flush(true);
     };
   }, [articleId, savedProgress]);
@@ -396,5 +412,17 @@ export function ReadingProgress({
         </div>
       ) : null}
     </>
+  );
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
   );
 }
