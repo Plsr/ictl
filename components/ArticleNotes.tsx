@@ -50,13 +50,13 @@ export function ArticleNotes({
         rows={5}
         placeholder="What do you want to remember?"
         disabled={isPending}
-        className="w-full resize-y rounded-md border bg-inherit px-3 py-2 text-base leading-relaxed"
+        className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none"
       />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={isPending || unchanged}
-          className="rounded-md bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-btn-background-hover disabled:bg-surface disabled:text-muted"
+          className="text-sm text-accent underline-offset-4 hover:underline disabled:text-muted disabled:no-underline"
         >
           {isPending ? "Saving…" : "Save notes"}
         </button>

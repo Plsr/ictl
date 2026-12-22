@@ -30,12 +30,12 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
 
   return (
     <div className="mt-3 flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
           onClick={moveToQueue}
           disabled={isPending || confirmingDelete}
-          className="rounded-md py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
+          className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
         >
           {isPending && !confirmingDelete ? "Saving…" : "Move to Queue"}
         </button>
@@ -46,7 +46,7 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
               type="button"
               onClick={removeArticle}
               disabled={isPending}
-              className="rounded-md py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
+              className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
             >
               {isPending ? "Deleting…" : "Delete"}
             </button>
@@ -57,7 +57,7 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
                 setError(null);
               }}
               disabled={isPending}
-              className="rounded-md py-1 text-sm hover:bg-btn-background disabled:opacity-60"
+              className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
             >
               Cancel
             </button>
@@ -67,7 +67,7 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
             type="button"
             onClick={() => setConfirmingDelete(true)}
             disabled={isPending}
-            className="rounded-md py-1 text-sm hover:bg-btn-background disabled:opacity-60"
+            className="text-sm text-muted underline-offset-4 hover:text-accent hover:underline disabled:opacity-60"
           >
             Delete
           </button>

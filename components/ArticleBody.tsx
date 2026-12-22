@@ -475,15 +475,15 @@ function HighlightPopover({
         disabled={isPending}
         placeholder="Optional note"
         autoComplete="off"
-        className="w-full rounded-md border bg-inherit px-3 py-2 text-base"
+        className="w-full border border-rule bg-transparent px-3 py-2 text-base outline-none"
       />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-4">
         {onDelete ? (
           <button
             type="button"
             onClick={onDelete}
             disabled={isPending}
-            className="mr-auto rounded-md px-2 py-1.5 text-sm text-accent disabled:opacity-60"
+            className="mr-auto text-sm text-muted underline-offset-4 hover:text-accent hover:underline disabled:opacity-60"
           >
             Delete highlight
           </button>
@@ -492,14 +492,14 @@ function HighlightPopover({
           type="button"
           onClick={onClose}
           disabled={isPending}
-          className="rounded-md px-2 py-1.5 text-sm hover:bg-btn-background disabled:opacity-60"
+          className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-md bg-btn-background px-3 py-1.5 text-sm font-medium hover:bg-btn-background-hover disabled:opacity-60"
+          className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
         >
           {isPending ? "Saving…" : mode === "create" ? "Highlight" : "Save note"}
         </button>

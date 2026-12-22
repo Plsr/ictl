@@ -56,9 +56,11 @@ export function ArchiveNoteEditor({
 
   if (!editing) {
     return (
-      <div className="mt-2 flex flex-col gap-2">
+      <div className="mt-3 flex flex-col gap-2">
         {committed ? (
-          <p className="whitespace-pre-wrap break-words text-sm leading-6">{committed}</p>
+          <p className="font-serif text-[0.98rem] leading-7 whitespace-pre-wrap break-words">
+            {committed}
+          </p>
         ) : null}
         <button
           type="button"
@@ -67,7 +69,7 @@ export function ArchiveNoteEditor({
             setError(null);
             setEditing(true);
           }}
-          className="self-start rounded-md py-1 text-sm text-muted hover:bg-surface"
+          className="self-start text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
         >
           {committed ? "Edit note" : "Add note"}
         </button>
@@ -77,7 +79,7 @@ export function ArchiveNoteEditor({
 
   return (
     <form
-      className="mt-2 flex flex-col gap-2"
+      className="mt-3 flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         save();
@@ -95,13 +97,13 @@ export function ArchiveNoteEditor({
         rows={3}
         placeholder="What do you want to remember?"
         disabled={isPending}
-        className="w-full resize-y rounded-md border bg-inherit px-3 py-2 text-base leading-relaxed"
+        className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none"
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-4">
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-md bg-btn-background px-3 py-1.5 text-sm font-medium hover:bg-btn-background-hover disabled:opacity-60"
+          className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
         >
           {isPending ? "Saving…" : "Save note"}
         </button>
@@ -109,7 +111,7 @@ export function ArchiveNoteEditor({
           type="button"
           onClick={closeEditor}
           disabled={isPending}
-          className="rounded-md px-3 py-1.5 text-sm hover:bg-btn-background disabled:opacity-60"
+          className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
         >
           Cancel
         </button>

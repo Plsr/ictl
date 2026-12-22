@@ -38,12 +38,12 @@ export function ReaderActions({
 
   return (
     <div className="flex flex-col items-stretch gap-1">
-      <div className="flex flex-wrap items-center gap-1 xl:flex-col xl:items-stretch">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 xl:flex-col xl:items-start">
         <button
           type="button"
           onClick={changeStatus}
           disabled={isPending || confirmingDelete}
-          className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-accent hover:bg-surface disabled:opacity-60"
+          className="min-h-11 text-left text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60 xl:min-h-0"
         >
           {isPending && !confirmingDelete
             ? "Saving…"
@@ -53,14 +53,14 @@ export function ReaderActions({
         </button>
         {confirmingDelete ? (
           <>
-            <span className="-ml-2 flex min-h-11 items-center px-2 py-1.5 text-sm text-muted xl:text-xs">
+            <span className="flex min-h-11 items-center text-sm text-muted xl:min-h-0 xl:text-xs">
               Delete this article?
             </span>
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
               disabled={isPending}
-              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left hover:bg-btn-background disabled:opacity-60"
+              className="min-h-11 text-left text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60 xl:min-h-0"
             >
               Cancel
             </button>
@@ -68,7 +68,7 @@ export function ReaderActions({
               type="button"
               onClick={removeArticle}
               disabled={isPending}
-              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-accent hover:bg-surface disabled:opacity-60"
+              className="min-h-11 text-left text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60 xl:min-h-0"
             >
               {isPending ? "Deleting…" : "Delete"}
             </button>
@@ -78,7 +78,7 @@ export function ReaderActions({
             type="button"
             onClick={() => setConfirmingDelete(true)}
             disabled={isPending}
-            className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-muted hover:bg-surface hover:text-accent disabled:opacity-60"
+            className="min-h-11 text-left text-sm text-muted underline-offset-4 hover:text-accent hover:underline disabled:opacity-60 xl:min-h-0"
           >
             Delete
           </button>

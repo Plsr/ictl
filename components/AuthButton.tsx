@@ -2,11 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 
-export default async function AuthButton({
-  compact = false,
-}: {
-  compact?: boolean;
-}) {
+export default async function AuthButton() {
   const supabase = await createClient();
 
   const {
@@ -22,22 +18,20 @@ export default async function AuthButton({
   };
 
   return user ? (
-    <div className="flex items-center gap-3 min-w-0">
-      <span className={compact ? "hidden max-w-[14rem] truncate sm:inline-block" : "truncate"}>
-        Hey, {user.email}!
-      </span>
-      <form action={signOut} className="shrink-0">
-        <button className="py-2 px-4 rounded-md no-underline bg-btn-background hover:bg-btn-background-hover">
-          Logout
-        </button>
-      </form>
-    </div>
+    <form action={signOut} className="shrink-0">
+      <button
+        type="submit"
+        className="inline-flex min-h-11 items-center bg-transparent px-2 py-1.5 text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Sign out
+      </button>
+    </form>
   ) : (
     <Link
       href="/login"
-      className="py-2 px-3 flex rounded-md no-underline bg-btn-background hover:bg-btn-background-hover"
+      className="inline-flex min-h-11 items-center px-2 py-1.5 text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
     >
-      Login
+      Sign in
     </Link>
   );
 }

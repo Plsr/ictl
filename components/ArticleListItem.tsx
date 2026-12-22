@@ -27,13 +27,24 @@ export const ArticleListItem = ({ article }: Props) => {
       : `${article.reading_time_minutes} min`;
 
   const originalUrl = safeHttpUrl(article.url);
+  const meta = [
+    sourceLabel(article),
+    readingTime,
+    format(new Date(article.created_at), "d MMM yyyy"),
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
 
   return (
-    <div className="py-4">
-      <p className="text-muted">
-        {format(new Date(article.created_at), "do MMM, yyyy")}
-        {readingTime ? ` · ${readingTime}` : ""}
-        {` · ${sourceLabel(article)}`}
+    <article className="border-b border-rule py-5">
+      <Link
+        href={`/articles/${article.id}`}
+        className="font-serif text-[1.35rem] leading-snug font-medium break-words text-foreground underline-offset-4 hover:underline"
+      >
+        {article.title}
+      </Link>
+      <p className="mt-2 text-[11px] tracking-[0.08em] uppercase text-muted">
+        {meta}
         {originalUrl ? (
           <>
             {" · "}
@@ -48,15 +59,9 @@ export const ArticleListItem = ({ article }: Props) => {
           </>
         ) : null}
       </p>
-      <Link
-        href={`/articles/${article.id}`}
-        className="text-lg font-bold break-words hover:underline"
-      >
-        {article.title}
-      </Link>
-      <div className="flex flex-wrap gap-3 mt-4">
+      <div className="mt-3">
         <ArchiveArticleButton articleId={article.id} />
       </div>
-    </div>
+    </article>
   );
 };

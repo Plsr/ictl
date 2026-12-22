@@ -1,7 +1,6 @@
 "use client";
 
 import { archiveArticle } from "@/app/actions";
-import { CheckIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -39,9 +38,8 @@ export const ArchiveArticleButton = ({
         type="button"
         disabled={isPending}
         onClick={() => handleArchiveClick(articleId)}
-        className="flex flex-row items-center gap-1 text-accent disabled:opacity-60"
+        className="self-start text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
       >
-        <CheckIcon className="w-4 h-4" />
         {isPending ? "Archiving…" : "Archive"}
       </button>
       {error ? (
