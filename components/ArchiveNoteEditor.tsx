@@ -25,16 +25,15 @@ export function ArchiveNoteEditor({
   const [committed, setCommitted] = useState(saved);
   const [draft, setDraft] = useState(saved);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const syncedNotes = useRef(saved);
+  const [prevNotesProp, setPrevNotesProp] = useState(saved);
 
-  useEffect(() => {
-    if (editing || saved === syncedNotes.current) {
-      return;
+  if (saved !== prevNotesProp) {
+    setPrevNotesProp(saved);
+    if (!editing) {
+      setCommitted(saved);
+      setDraft(saved);
     }
-    syncedNotes.current = saved;
-    setCommitted(saved);
-    setDraft(saved);
-  }, [editing, saved]);
+  }
 
   useEffect(() => {
     if (!editing) {
@@ -60,7 +59,6 @@ export function ArchiveNoteEditor({
       () => updateArticleNotes({ articleId, notes: draft }),
       () => {
         const next = draft.trim();
-        syncedNotes.current = next;
         setCommitted(next);
         setDraft(next);
         setEditing(false);
