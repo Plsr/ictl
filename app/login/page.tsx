@@ -109,7 +109,7 @@ export default async function Login({
           required
         />
         {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
-        <button className="bg-green-700 rounded-md px-4 py-2 text-foreground mb-2">
+        <button className="bg-accent rounded-md px-4 py-2 text-background mb-2">
           Sign In
         </button>
         <button

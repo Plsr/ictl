@@ -27,13 +27,13 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
             href={originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-slate-500 underline-offset-2 hover:underline"
+            className="text-sm text-muted underline-offset-2 hover:underline"
           >
             Original
           </a>
         ) : null}
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-muted">
         {site} · {dateLabel}
       </p>
       <ArchiveNoteEditor
@@ -44,12 +44,12 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
       {article.highlights.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-3">
           {article.highlights.map((highlight) => (
-            <li key={highlight.id} className="border-l-2 border-foreground/20 pl-3">
-              <blockquote className="reader-serif text-sm leading-relaxed break-words whitespace-pre-wrap">
+            <li key={highlight.id} className="border-l-2 border-accent pl-3">
+              <blockquote className="font-serif text-sm leading-relaxed break-words whitespace-pre-wrap">
                 {highlight.quote}
               </blockquote>
               {highlight.note ? (
-                <p className="mt-1 text-sm break-words text-slate-500">{highlight.note}</p>
+                <p className="mt-1 text-sm break-words text-muted">{highlight.note}</p>
               ) : null}
             </li>
           ))}

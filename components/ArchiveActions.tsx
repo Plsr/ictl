@@ -35,18 +35,18 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
           type="button"
           onClick={moveToQueue}
           disabled={isPending || confirmingDelete}
-          className="rounded-md py-1 text-sm text-teal-500 hover:bg-btn-background disabled:opacity-60"
+          className="rounded-md py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
         >
           {isPending && !confirmingDelete ? "Saving…" : "Move to Queue"}
         </button>
         {confirmingDelete ? (
           <>
-            <span className="text-sm text-slate-500">Delete this article?</span>
+            <span className="text-sm text-muted">Delete this article?</span>
             <button
               type="button"
               onClick={removeArticle}
               disabled={isPending}
-              className="rounded-md py-1 text-sm text-rose-600 hover:bg-btn-background disabled:opacity-60"
+              className="rounded-md py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
             >
               {isPending ? "Deleting…" : "Delete"}
             </button>
@@ -74,7 +74,7 @@ export function ArchiveActions({ articleId }: { articleId: string }) {
         )}
       </div>
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}

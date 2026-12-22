@@ -8,7 +8,7 @@ const linkClass = (active: boolean) =>
     "inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm",
     active
       ? "font-semibold text-foreground"
-      : "text-slate-500 hover:bg-btn-background hover:text-foreground",
+      : "text-muted hover:bg-surface hover:text-foreground",
   ].join(" ");
 
 export function NavLinks() {

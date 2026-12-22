@@ -67,7 +67,7 @@ export function ArchiveNoteEditor({
             setError(null);
             setEditing(true);
           }}
-          className="self-start rounded-md py-1 text-sm text-slate-600 hover:bg-btn-background"
+          className="self-start rounded-md py-1 text-sm text-muted hover:bg-surface"
         >
           {committed ? "Edit note" : "Add note"}
         </button>
@@ -114,7 +114,7 @@ export function ArchiveNoteEditor({
           Cancel
         </button>
         {error ? (
-          <p className="text-sm text-rose-600" role="alert">
+          <p className="text-sm text-accent" role="alert">
             {error}
           </p>
         ) : null}

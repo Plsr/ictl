@@ -45,7 +45,7 @@ export default async function ArchivePage({
       <div className="mt-6 mb-12 flex w-full max-w-3xl flex-col justify-start gap-y-6 px-4">
         <ArchiveSearch key={query} query={query} />
         {articles.length === 0 ? (
-          <p className="text-slate-500">
+          <p className="text-muted">
             Nothing archived yet. Finish an article in the{" "}
             <Link href="/" className="underline-offset-2 hover:underline">
               Queue
@@ -54,7 +54,7 @@ export default async function ArchivePage({
           </p>
         ) : visible.length === 0 ? (
           <div className="flex flex-col gap-3">
-            <p className="text-slate-500">
+            <p className="text-muted">
               No archived articles match “{query}”.
             </p>
             <Link

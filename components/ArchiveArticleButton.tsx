@@ -39,13 +39,13 @@ export const ArchiveArticleButton = ({
         type="button"
         disabled={isPending}
         onClick={() => handleArchiveClick(articleId)}
-        className="flex flex-row items-center gap-1 text-teal-400 disabled:opacity-60"
+        className="flex flex-row items-center gap-1 text-accent disabled:opacity-60"
       >
         <CheckIcon className="w-4 h-4" />
         {isPending ? "Archiving…" : "Archive"}
       </button>
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}

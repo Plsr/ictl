@@ -1,33 +1,65 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="evening"], [data-theme="evening"] *));
+
 @theme inline {
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-btn-background: hsl(var(--btn-background));
-  --color-btn-background-hover: hsl(var(--btn-background-hover));
+  --color-background: var(--paper);
+  --color-surface: var(--surface);
+  --color-foreground: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-highlight: var(--highlight);
+  --color-btn-background: var(--surface);
+  --color-btn-background-hover: color-mix(in srgb, var(--surface) 82%, var(--ink));
+  --font-serif: var(--font-newsreader), Georgia, Cambria, serif;
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
-  :root {
-    --background: 200 20% 98%;
-    --btn-background: 200 10% 91%;
-    --btn-background-hover: 200 10% 89%;
-    --foreground: 200 50% 3%;
+  :root,
+  [data-theme="light"] {
+    --paper: #F7F3EB;
+    --surface: #EFE9DC;
+    --ink: #231F1B;
+    --muted: #6E655B;
+    --rule: #DDD4C5;
+    --accent: #8C342B;
+    --highlight: #F2DC9B;
+    --selection: #EBD6B7;
+    color-scheme: light;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --background: 200 50% 3%;
-      --btn-background: 200 10% 9%;
-      --btn-background-hover: 200 10% 12%;
-      --foreground: 200 20% 96%;
-    }
+  [data-theme="evening"] {
+    --paper: #1A1714;
+    --surface: #231F1B;
+    --ink: #EAE1D3;
+    --muted: #9C9183;
+    --rule: #332D26;
+    --accent: #D4705E;
+    --highlight: #5C4A1E;
+    --selection: #463928;
+    color-scheme: dark;
   }
 }
 
 @layer base {
   * {
-    @apply border-foreground/20;
+    @apply border-rule;
+  }
+
+  html {
+    background: var(--paper);
+  }
+
+  hr {
+    border-color: var(--rule);
+  }
+
+  ::selection {
+    background: var(--selection);
+    color: var(--ink);
   }
 }
 
@@ -35,24 +67,14 @@
   scroll-margin-top: 5rem;
 }
 
-.reader-serif {
-  font-family:
-    Iowan Old Style, "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
-}
-
 .article-prose {
   width: 100%;
   max-width: 100%;
-  color: hsl(var(--foreground));
-  font-size: 1.0625rem;
-  line-height: 1.75;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.65;
   overflow-wrap: break-word;
-}
-
-@media (min-width: 640px) {
-  .article-prose {
-    font-size: 1.1875rem;
-  }
 }
 
 .article-prose > :first-child {
@@ -116,7 +138,7 @@
 .article-prose blockquote {
   margin: 1.4em 0;
   padding-left: 1rem;
-  border-left: 2px solid color-mix(in srgb, hsl(var(--foreground)) 35%, transparent);
+  border-left: 2px solid var(--accent);
   font-style: italic;
 }
 
@@ -148,7 +170,7 @@
   font-size: 0.86em;
   padding: 0.08em 0.32em;
   border-radius: 0.25em;
-  background: color-mix(in srgb, hsl(var(--foreground)) 8%, transparent);
+  background: var(--surface);
 }
 
 .article-prose pre {
@@ -157,7 +179,7 @@
   overflow-x: auto;
   line-height: 1.55;
   border-radius: 0.6rem;
-  background: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
+  background: var(--surface);
 }
 
 .article-prose pre code {
@@ -180,12 +202,12 @@
 
 .article-prose figcaption {
   margin-top: 0.5em;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.82rem;
   font-style: normal;
   line-height: 1.45;
   text-align: center;
-  color: color-mix(in srgb, hsl(var(--foreground)) 68%, transparent);
+  color: var(--muted);
 }
 
 .article-prose table {
@@ -201,7 +223,7 @@
 
 .article-prose th,
 .article-prose td {
-  border: 1px solid color-mix(in srgb, hsl(var(--foreground)) 18%, transparent);
+  border: 1px solid var(--rule);
   padding: 0.45em 0.65em;
   text-align: left;
   vertical-align: top;
@@ -214,11 +236,11 @@
 .article-prose hr {
   margin: 2em 0;
   border: 0;
-  border-top: 1px solid color-mix(in srgb, hsl(var(--foreground)) 18%, transparent);
+  border-top: 1px solid var(--rule);
 }
 
 .article-prose mark[data-highlight-id] {
-  background: #f3d98a;
+  background: var(--highlight);
   color: inherit;
   border-radius: 0.15em;
   padding: 0.05em 0;
@@ -226,26 +248,12 @@
 }
 
 .article-prose mark[data-highlight-id]:hover {
-  background: #efc85a;
+  background: color-mix(in srgb, var(--highlight) 78%, var(--accent));
 }
 
 .article-prose ::selection {
-  background: #c9d8f8;
-}
-
-@media (prefers-color-scheme: dark) {
-  .article-prose mark[data-highlight-id] {
-    background: #8a6a1d;
-    color: inherit;
-  }
-
-  .article-prose mark[data-highlight-id]:hover {
-    background: #a7842a;
-  }
-
-  .article-prose ::selection {
-    background: #35548a;
-  }
+  background: var(--selection);
+  color: var(--ink);
 }
 
 .animate-in {
