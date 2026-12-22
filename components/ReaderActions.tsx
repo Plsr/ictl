@@ -53,6 +53,14 @@ export function ReaderActions({
         </button>
         {confirmingDelete ? (
           <>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              disabled={isPending}
+              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left hover:bg-btn-background disabled:opacity-60"
+            >
+              Cancel
+            </button>
             <span className="text-sm text-slate-500 xl:text-xs xl:leading-5">
               Delete this article?
             </span>
@@ -63,14 +71,6 @@ export function ReaderActions({
               className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-rose-600 hover:bg-btn-background disabled:opacity-60"
             >
               {isPending ? "Deleting…" : "Delete"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              disabled={isPending}
-              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left hover:bg-btn-background disabled:opacity-60"
-            >
-              Cancel
             </button>
           </>
         ) : (
