@@ -2,12 +2,10 @@
 
 import {
   computeReadingProgress,
-  isLayoutShiftObservation,
-  isScrollbarPointer,
+  isLayoutScrollTick,
   scrollYForProgress,
   shouldResumeProgress,
   shouldSaveReadingProgress,
-  type LayoutObservation,
   type ReadingProgressMetrics,
 } from "@/lib/reading-progress";
 import {
@@ -25,7 +23,6 @@ import { useEffect, useRef, useState } from "react";
 const PROSE_SELECTOR = ".article-prose";
 const SAVE_DEBOUNCE_MS = 1750;
 const RESTORE_ATTEMPTS = 30;
-const RESTORE_SETTLE_MS = 1500;
 const CUE_DISMISS_MS = 6000;
 const SCROLL_KEYS = new Set([
   "ArrowDown",
@@ -51,15 +48,19 @@ export function ReadingProgress({
   const [progress, setProgress] = useState(savedProgress);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
   const queueRef = useRef<ProgressSaveQueue>(createProgressSaveQueue(savedProgress));
-  const userIntentRef = useRef(false);
   const userScrolledRef = useRef(false);
-  const programmaticRef = useRef(false);
-  const restoredRef = useRef(false);
-  const restoreSettledRef = useRef(false);
+  const programmaticScrollRef = useRef(false);
+  const programmaticTargetRef = useRef<number | null>(null);
+  const autoResumeActiveRef = useRef(false);
+  const armedRef = useRef(false);
   const cueShownRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sendGenerationRef = useRef(0);
+  const lastScrollHeightRef = useRef(0);
+  const lastInnerHeightRef = useRef(0);
+  const lastScrollYRef = useRef(0);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   if (sessionArticleId !== articleId) {
     setSessionArticleId(articleId);
@@ -86,12 +87,15 @@ export function ReadingProgress({
   useEffect(() => {
     const savedProgress = savedProgressRef.current;
     queueRef.current = createProgressSaveQueue(savedProgress);
-    userIntentRef.current = false;
     userScrolledRef.current = false;
-    programmaticRef.current = false;
-    restoredRef.current = false;
-    restoreSettledRef.current = false;
+    programmaticScrollRef.current = false;
+    programmaticTargetRef.current = null;
+    autoResumeActiveRef.current = false;
+    armedRef.current = false;
     cueShownRef.current = false;
+    lastScrollHeightRef.current = document.documentElement.scrollHeight;
+    lastInnerHeightRef.current = window.innerHeight;
+    lastScrollYRef.current = window.scrollY;
 
     const articlePath = `/api/articles/${articleId}/progress`;
 
@@ -115,6 +119,12 @@ export function ReadingProgress({
     const readProgress = () => {
       const metrics = readMetrics();
       return metrics ? computeReadingProgress(metrics) : savedProgress;
+    };
+
+    const rememberViewport = () => {
+      lastScrollHeightRef.current = document.documentElement.scrollHeight;
+      lastInnerHeightRef.current = window.innerHeight;
+      lastScrollYRef.current = window.scrollY;
     };
 
     const clearDebounce = () => {
@@ -205,10 +215,7 @@ export function ReadingProgress({
     const flush = (keepalive: boolean) => {
       clearDebounce();
       const pending = queueRef.current.pending;
-      if (
-        pending === null &&
-        queueRef.current.inFlight === null
-      ) {
+      if (pending === null && queueRef.current.inFlight === null) {
         return;
       }
       const next = pending ?? queueRef.current.inFlight;
@@ -244,28 +251,40 @@ export function ReadingProgress({
       scheduleSave(next);
     };
 
-    const readLayout = (): LayoutObservation => ({
-      scrollHeight: document.documentElement.scrollHeight,
-      innerHeight: window.innerHeight,
-    });
+    const prose = document.querySelector(PROSE_SELECTOR);
 
-    let lastLayout = readLayout();
-    let layoutShiftPending = false;
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const rememberLayout = () => {
-      lastLayout = readLayout();
+    const endAutoResume = () => {
+      autoResumeActiveRef.current = false;
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      setResumedAt(null);
     };
 
+    const scrollProgrammatically = (top: number, behavior: ScrollBehavior = "auto") => {
+      programmaticScrollRef.current = true;
+      programmaticTargetRef.current = top;
+      window.scrollTo({ top, behavior });
+      requestAnimationFrame(() => {
+        if (
+          programmaticTargetRef.current !== null &&
+          Math.abs(window.scrollY - programmaticTargetRef.current) <= 1
+        ) {
+          programmaticScrollRef.current = false;
+          programmaticTargetRef.current = null;
+          rememberViewport();
+        }
+      });
+    };
+
+    const canResumeNow = () =>
+      shouldResumeProgress(
+        savedProgress,
+        Boolean(window.location.hash),
+        window.scrollY,
+      );
+
     const restoreIfNeeded = () => {
-      if (restoredRef.current || userIntentRef.current) {
-        restoredRef.current = true;
-        return true;
-      }
-      const hasHash = Boolean(window.location.hash);
-      if (!shouldResumeProgress(savedProgress, hasHash)) {
-        restoredRef.current = true;
-        setProgress(readProgress());
+      if (!autoResumeActiveRef.current) {
         return true;
       }
       const metrics = readMetrics();
@@ -278,173 +297,113 @@ export function ReadingProgress({
         proseHeight: metrics.proseHeight,
         maxScrollY: maxScrollY(),
       });
-      programmaticRef.current = true;
-      window.scrollTo(0, target);
-      restoredRef.current = true;
+      scrollProgrammatically(target);
       setProgress(savedProgress);
       if (!cueShownRef.current) {
         cueShownRef.current = true;
         setResumedAt(savedProgress);
       }
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          programmaticRef.current = false;
-        });
-      });
       return true;
     };
 
     const previousRestoration = history.scrollRestoration;
-    if (shouldResumeProgress(savedProgress, Boolean(window.location.hash))) {
+    if (canResumeNow()) {
       history.scrollRestoration = "manual";
+      autoResumeActiveRef.current = true;
     }
 
     let attempts = 0;
     let frame = 0;
     const attemptRestore = () => {
       attempts += 1;
-      if (restoreIfNeeded()) {
+      if (!autoResumeActiveRef.current || restoreIfNeeded()) {
+        rememberViewport();
+        armedRef.current = true;
         return;
       }
       if (attempts < RESTORE_ATTEMPTS) {
         frame = requestAnimationFrame(attemptRestore);
         return;
       }
-      restoredRef.current = true;
+      rememberViewport();
+      armedRef.current = true;
     };
     frame = requestAnimationFrame(attemptRestore);
 
-    const prose = document.querySelector(PROSE_SELECTOR);
-    let resizeObserver: ResizeObserver | null = null;
-
-    const finishRestoreWindow = () => {
-      if (settleTimer) {
-        clearTimeout(settleTimer);
-        settleTimer = null;
-      }
-      restoreSettledRef.current = true;
-      resizeObserver?.disconnect();
-      rememberLayout();
-      layoutShiftPending = false;
-    };
-
-    const scheduleRestoreSettle = () => {
-      if (restoreSettledRef.current) {
-        return;
-      }
-      if (settleTimer) {
-        clearTimeout(settleTimer);
-      }
-      settleTimer = setTimeout(() => {
-        settleTimer = null;
-        finishRestoreWindow();
-      }, RESTORE_SETTLE_MS);
-    };
-
-    resizeObserver =
-      prose instanceof HTMLElement
-        ? new ResizeObserver(() => {
-            const nextLayout = readLayout();
-            if (isLayoutShiftObservation(lastLayout, nextLayout)) {
-              layoutShiftPending = true;
-              lastLayout = nextLayout;
-            }
-            if (restoreSettledRef.current) {
-              return;
-            }
-            if (
-              !userIntentRef.current &&
-              shouldResumeProgress(savedProgress, Boolean(window.location.hash))
-            ) {
-              restoredRef.current = false;
-              restoreIfNeeded();
-              scheduleRestoreSettle();
-              return;
-            }
-            if (userScrolledRef.current) {
-              updateFromScroll();
-            }
-          })
-        : null;
-    if (prose instanceof HTMLElement && resizeObserver) {
-      resizeObserver.observe(prose);
+    if (prose instanceof HTMLElement) {
+      resizeObserverRef.current = new ResizeObserver(() => {
+        lastScrollHeightRef.current = document.documentElement.scrollHeight;
+        lastInnerHeightRef.current = window.innerHeight;
+        if (!autoResumeActiveRef.current) {
+          return;
+        }
+        restoreIfNeeded();
+      });
+      resizeObserverRef.current.observe(prose);
     }
-
-    if (shouldResumeProgress(savedProgress, Boolean(window.location.hash))) {
-      scheduleRestoreSettle();
-    } else {
-      finishRestoreWindow();
-    }
-
-    const markUserIntent = () => {
-      userIntentRef.current = true;
-      if (!restoreSettledRef.current) {
-        finishRestoreWindow();
-      }
-    };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) {
+      if (!SCROLL_KEYS.has(event.key) || isEditableTarget(event.target)) {
         return;
       }
-      if (SCROLL_KEYS.has(event.key)) {
-        markUserIntent();
-      }
+      endAutoResume();
     };
 
-    const onPointerDown = (event: PointerEvent) => {
-      if (
-        event.button === 1 ||
-        isScrollbarPointer(
-          event.clientX,
-          event.clientY,
-          document.documentElement.clientWidth,
-          document.documentElement.clientHeight,
-          window.innerWidth,
-          window.innerHeight,
-        )
-      ) {
-        markUserIntent();
-      }
+    const onUserIntent = () => {
+      endAutoResume();
     };
 
     const onScroll = () => {
-      const nextLayout = readLayout();
-      const layoutShifted =
-        layoutShiftPending || isLayoutShiftObservation(lastLayout, nextLayout);
-      lastLayout = nextLayout;
-      layoutShiftPending = false;
+      const currentScrollHeight = document.documentElement.scrollHeight;
+      const currentInnerHeight = window.innerHeight;
+      const currentScrollY = window.scrollY;
+      const layoutChanged = isLayoutScrollTick(
+        {
+          scrollHeight: lastScrollHeightRef.current,
+          innerHeight: lastInnerHeightRef.current,
+        },
+        {
+          scrollHeight: currentScrollHeight,
+          innerHeight: currentInnerHeight,
+        },
+      );
+      lastScrollHeightRef.current = currentScrollHeight;
+      lastInnerHeightRef.current = currentInnerHeight;
 
-      if (programmaticRef.current) {
-        setProgress(readProgress());
+      setProgress(readProgress());
+
+      if (!armedRef.current) {
+        lastScrollYRef.current = currentScrollY;
         return;
       }
-      if (!restoreSettledRef.current) {
-        if (!userIntentRef.current) {
-          if (restoredRef.current) {
-            setProgress(readProgress());
-          }
-          return;
+
+      if (programmaticScrollRef.current) {
+        lastScrollYRef.current = currentScrollY;
+        if (
+          programmaticTargetRef.current !== null &&
+          Math.abs(currentScrollY - programmaticTargetRef.current) <= 1
+        ) {
+          programmaticScrollRef.current = false;
+          programmaticTargetRef.current = null;
         }
-      } else if (layoutShifted) {
-        setProgress(readProgress());
         return;
       }
-      if (!restoredRef.current) {
-        restoredRef.current = true;
-      }
-      userIntentRef.current = true;
-      userScrolledRef.current = true;
-      setResumedAt(null);
-      updateFromScroll();
-    };
 
-    const onResize = () => {
-      const nextLayout = readLayout();
-      if (isLayoutShiftObservation(lastLayout, nextLayout)) {
-        layoutShiftPending = true;
-        lastLayout = nextLayout;
+      if (layoutChanged) {
+        lastScrollYRef.current = currentScrollY;
+        return;
       }
+
+      if (currentScrollY === lastScrollYRef.current) {
+        return;
+      }
+
+      lastScrollYRef.current = currentScrollY;
+      if (autoResumeActiveRef.current) {
+        endAutoResume();
+      }
+      userScrolledRef.current = true;
+      updateFromScroll();
     };
 
     const onPageHide = () => {
@@ -458,25 +417,19 @@ export function ReadingProgress({
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
-    window.addEventListener("wheel", markUserIntent, { passive: true });
-    window.addEventListener("touchmove", markUserIntent, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("wheel", onUserIntent, { passive: true });
+    window.addEventListener("touchmove", onUserIntent, { passive: true });
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       cancelAnimationFrame(frame);
-      if (settleTimer) {
-        clearTimeout(settleTimer);
-      }
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", onResize);
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", markUserIntent);
-      window.removeEventListener("touchmove", markUserIntent);
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("wheel", onUserIntent);
+      window.removeEventListener("touchmove", onUserIntent);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -489,11 +442,15 @@ export function ReadingProgress({
   }, [articleId]);
 
   const jumpToTop = () => {
-    userIntentRef.current = true;
     userScrolledRef.current = true;
+    autoResumeActiveRef.current = false;
+    resizeObserverRef.current?.disconnect();
+    resizeObserverRef.current = null;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    programmaticScrollRef.current = true;
+    programmaticTargetRef.current = 0;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
     setResumedAt(null);
   };

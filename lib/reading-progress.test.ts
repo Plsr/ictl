@@ -5,8 +5,7 @@ import {
   computeReadingProgress,
   formatProgressMeta,
   scrollYForProgress,
-  isLayoutShiftObservation,
-  isScrollbarPointer,
+  isLayoutScrollTick,
   shouldResumeProgress,
   shouldSaveReadingProgress,
 } from "./reading-progress";
@@ -122,17 +121,20 @@ describe("scrollYForProgress", () => {
 describe("shouldResumeProgress", () => {
   it("resumes only without a hash and inside the open interval", () => {
     assert.equal(shouldResumeProgress(42, false), true);
-    assert.equal(shouldResumeProgress(4, false), true);
+    assert.equal(shouldResumeProgress(5, false), true);
     assert.equal(shouldResumeProgress(97, false), true);
+    assert.equal(shouldResumeProgress(42, false, 49), true);
   });
 
-  it("does not resume at the edges, with a hash, or for invalid values", () => {
-    assert.equal(shouldResumeProgress(3, false), false);
+  it("does not resume at the edges, with a hash, away from the top, or for invalid values", () => {
+    assert.equal(shouldResumeProgress(4, false), false);
     assert.equal(shouldResumeProgress(98, false), false);
     assert.equal(shouldResumeProgress(0, false), false);
     assert.equal(shouldResumeProgress(100, false), false);
     assert.equal(shouldResumeProgress(42, true), false);
+    assert.equal(shouldResumeProgress(42, false, 50), false);
     assert.equal(shouldResumeProgress(Number.NaN, false), false);
+    assert.equal(shouldResumeProgress(42, false, Number.NaN), false);
   });
 });
 
@@ -151,44 +153,24 @@ describe("formatProgressMeta", () => {
   });
 });
 
-describe("isScrollbarPointer", () => {
-  it("detects pointer positions on the viewport scrollbars", () => {
-    assert.equal(isScrollbarPointer(1280, 40, 1280, 800), true);
-    assert.equal(isScrollbarPointer(40, 800, 1280, 800), true);
-    assert.equal(isScrollbarPointer(640, 400, 1280, 800), false);
-    assert.equal(isScrollbarPointer(Number.NaN, 40, 1280, 800), false);
-  });
-
-  it("detects overlay scrollbars that sit inside the layout viewport", () => {
-    assert.equal(isScrollbarPointer(1272, 40, 1280, 800, 1280, 800), true);
-    assert.equal(isScrollbarPointer(40, 792, 1280, 800, 1280, 800), false);
-    assert.equal(isScrollbarPointer(1200, 400, 1280, 800, 1280, 800), false);
-  });
-
-  it("does not treat content clicks as classic scrollbar hits", () => {
-    assert.equal(isScrollbarPointer(1260, 40, 1264, 800, 1280, 800), false);
-    assert.equal(isScrollbarPointer(1264, 40, 1264, 800, 1280, 800), true);
-  });
-});
-
-describe("isLayoutShiftObservation", () => {
-  it("detects document or viewport size changes", () => {
+describe("isLayoutScrollTick", () => {
+  it("detects document or viewport size changes on a scroll tick", () => {
     assert.equal(
-      isLayoutShiftObservation(
+      isLayoutScrollTick(
         { scrollHeight: 4000, innerHeight: 800 },
         { scrollHeight: 4200, innerHeight: 800 },
       ),
       true,
     );
     assert.equal(
-      isLayoutShiftObservation(
+      isLayoutScrollTick(
         { scrollHeight: 4000, innerHeight: 800 },
         { scrollHeight: 4000, innerHeight: 700 },
       ),
       true,
     );
     assert.equal(
-      isLayoutShiftObservation(
+      isLayoutScrollTick(
         { scrollHeight: 4000, innerHeight: 800 },
         { scrollHeight: 4000, innerHeight: 800 },
       ),
@@ -198,7 +180,7 @@ describe("isLayoutShiftObservation", () => {
 
   it("ignores non-finite measurements", () => {
     assert.equal(
-      isLayoutShiftObservation(
+      isLayoutScrollTick(
         { scrollHeight: Number.NaN, innerHeight: 800 },
         { scrollHeight: 4000, innerHeight: 800 },
       ),

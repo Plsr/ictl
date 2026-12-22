@@ -1,6 +1,7 @@
 export const READING_PROGRESS_SAVE_DELTA = 2;
-export const READING_PROGRESS_RESUME_MIN = 3;
+export const READING_PROGRESS_RESUME_MIN = 5;
 export const READING_PROGRESS_RESUME_MAX = 98;
+export const READING_PROGRESS_RESUME_TOP_PX = 50;
 
 export type ReadingProgressMetrics = {
   scrollY: number;
@@ -62,62 +63,21 @@ export function scrollYForProgress(
 export function shouldResumeProgress(
   progress: number,
   hasHash: boolean,
+  scrollY = 0,
 ): boolean {
   return (
     !hasHash &&
     Number.isFinite(progress) &&
-    progress > READING_PROGRESS_RESUME_MIN &&
-    progress < READING_PROGRESS_RESUME_MAX
+    Number.isFinite(scrollY) &&
+    progress >= READING_PROGRESS_RESUME_MIN &&
+    progress < READING_PROGRESS_RESUME_MAX &&
+    scrollY < READING_PROGRESS_RESUME_TOP_PX
   );
 }
 
-export function formatProgressMeta(progress: number): string | null {
-  if (!Number.isFinite(progress) || progress <= 0 || progress >= 100) {
-    return null;
-  }
-  return `${Math.round(progress)}% READ`;
-}
-
-export const SCROLLBAR_OVERLAY_GUTTER_PX = 16;
-
-export function isScrollbarPointer(
-  clientX: number,
-  clientY: number,
-  clientWidth: number,
-  clientHeight: number,
-  viewportWidth: number = clientWidth,
-  viewportHeight: number = clientHeight,
-): boolean {
-  if (
-    ![
-      clientX,
-      clientY,
-      clientWidth,
-      clientHeight,
-      viewportWidth,
-      viewportHeight,
-    ].every(Number.isFinite)
-  ) {
-    return false;
-  }
-  if (clientX >= clientWidth || clientY >= clientHeight) {
-    return true;
-  }
-
-  return (
-    viewportWidth <= clientWidth &&
-    clientX >= viewportWidth - SCROLLBAR_OVERLAY_GUTTER_PX
-  );
-}
-
-export type LayoutObservation = {
-  scrollHeight: number;
-  innerHeight: number;
-};
-
-export function isLayoutShiftObservation(
-  previous: LayoutObservation,
-  next: LayoutObservation,
+export function isLayoutScrollTick(
+  previous: { scrollHeight: number; innerHeight: number },
+  next: { scrollHeight: number; innerHeight: number },
 ): boolean {
   if (
     ![
@@ -133,6 +93,13 @@ export function isLayoutShiftObservation(
     previous.scrollHeight !== next.scrollHeight ||
     previous.innerHeight !== next.innerHeight
   );
+}
+
+export function formatProgressMeta(progress: number): string | null {
+  if (!Number.isFinite(progress) || progress <= 0 || progress >= 100) {
+    return null;
+  }
+  return `${Math.round(progress)}% READ`;
 }
 
 export function shouldSaveReadingProgress(
