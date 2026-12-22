@@ -262,11 +262,6 @@
   color: var(--ink) !important;
 }
 
-[data-theme="evening"] .article-prose mark[data-highlight-id] {
-  background: var(--highlight);
-  color: inherit;
-}
-
 .article-prose ::selection {
   background: var(--selection);
   color: var(--ink);
