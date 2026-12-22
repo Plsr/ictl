@@ -3,6 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { ArticleListItem } from "@/components/ArticleListItem";
 import { SaveArticleForm } from "@/components/SaveArticleForm";
 import { TagFilterBar } from "@/components/TagFilterBar";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import {
   articleTags,
   normalizeTagParam,
@@ -19,26 +20,29 @@ const getQueue = async (
 ): Promise<QueueArticle[]> => {
   const supabase = await createClient();
 
-  let request = supabase
-    .from("articles")
-    .select(
-      "id, url, title, site_name, reading_time_minutes, reading_progress, created_at, tags",
-    )
-    .eq("user_id", userId)
-    .eq("status", "unread")
-    .order("created_at", { ascending: false });
+  const data = await fetchAllPages<QueueArticle>(
+    (from, to) => {
+      let request = supabase
+        .from("articles")
+        .select(
+          "id, url, title, site_name, reading_time_minutes, reading_progress, created_at, tags",
+        )
+        .eq("user_id", userId)
+        .eq("status", "unread")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to);
 
-  if (tag) {
-    request = request.contains("tags", [tag]);
-  }
+      if (tag) {
+        request = request.contains("tags", [tag]);
+      }
 
-  const { data, error } = await request;
+      return request;
+    },
+    "Could not load your queue.",
+  );
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (data ?? []).map((article) => ({
+  return data.map((article) => ({
     ...article,
     tags: articleTags(article.tags),
   }));
@@ -46,17 +50,20 @@ const getQueue = async (
 
 const getQueueTags = async (userId: string): Promise<string[]> => {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("articles")
-    .select("tags")
-    .eq("user_id", userId)
-    .eq("status", "unread");
+  const data = await fetchAllPages<{ tags: string[] | null }>(
+    (from, to) =>
+      supabase
+        .from("articles")
+        .select("tags")
+        .eq("user_id", userId)
+        .eq("status", "unread")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    "Could not load your queue.",
+  );
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return uniqueSortedTags((data ?? []).map((row) => articleTags(row.tags)));
+  return uniqueSortedTags(data.map((row) => articleTags(row.tags)));
 };
 
 export default async function Index({
@@ -93,7 +100,7 @@ export default async function Index({
     <div className="flex w-full flex-1 flex-col items-center">
       <AppNav />
       <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start px-4">
-        <SaveArticleForm />
+        <SaveArticleForm clearTagFilterOnSave={Boolean(tag)} />
         <TagFilterBar
           tags={tags}
           activeTag={tag}

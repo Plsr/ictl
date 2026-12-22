@@ -18,7 +18,7 @@ import {
   fetchSafeArticleHtml,
   parseAndNormalizeHttpUrl,
 } from "@/lib/url-security";
-import { TAGS_MAX_COUNT, normalizeTags } from "@/lib/tags";
+import { TAGS_MAX_COUNT, normalizeTagsUncapped } from "@/lib/tags";
 import type { QueueArticle } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
 
@@ -298,7 +298,7 @@ export async function updateArticleTags(input: unknown): Promise<ActionResult> {
     return { ok: false, error: "Invalid tags." };
   }
 
-  const tags = normalizeTags(parsed.data.tags);
+  const tags = normalizeTagsUncapped(parsed.data.tags);
   if (tags.length > TAGS_MAX_COUNT) {
     return { ok: false, error: "Use at most 20 tags." };
   }

@@ -44,18 +44,19 @@ export function formatArticleMarkdown(
   article: MarkdownExportArticle,
   highlights: MarkdownExportHighlight[],
 ): string {
-  const lines: string[] = [`# ${article.title.trim() || "Untitled"}`, ""];
+  const title = collapseWhitespace(article.title) || "Untitled";
+  const lines: string[] = [`# ${escapeMarkdown(title)}`, ""];
 
   lines.push(`Source: ${article.url}`);
 
-  const author = article.author?.trim();
+  const author = collapseWhitespace(article.author ?? "");
   if (author) {
-    lines.push(`Author: ${author}`);
+    lines.push(`Author: ${escapeMarkdown(author)}`);
   }
 
-  const site = article.site_name?.trim();
+  const site = collapseWhitespace(article.site_name ?? "");
   if (site) {
-    lines.push(`Site: ${site}`);
+    lines.push(`Site: ${escapeMarkdown(site)}`);
   }
 
   lines.push(`Saved: ${formatExportDate(article.created_at)}`);
@@ -70,7 +71,7 @@ export function formatArticleMarkdown(
 
   const notes = article.notes?.trim();
   if (notes) {
-    lines.push("", "## Notes", "", notes);
+    lines.push("", "## Notes", "", escapeMarkdown(notes));
   }
 
   if (highlights.length > 0) {
@@ -79,7 +80,7 @@ export function formatArticleMarkdown(
       lines.push("", formatQuoteBlock(highlight.quote));
       const note = highlight.note?.trim();
       if (note) {
-        lines.push("", note);
+        lines.push("", escapeMarkdown(note));
       }
     }
   }
@@ -109,7 +110,15 @@ export function markdownAttachmentHeaders(filename: string): HeadersInit {
 
 function formatQuoteBlock(quote: string): string {
   const lines = quote.replace(/\r\n/g, "\n").split("\n");
-  return lines.map((line) => `> ${line}`).join("\n");
+  return lines.map((line) => `> ${escapeMarkdown(line)}`).join("\n");
+}
+
+function collapseWhitespace(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function escapeMarkdown(value: string): string {
+  return value.replace(/[\\<>*_\[\]`]/g, "\\$&");
 }
 
 function formatExportDate(value: string): string {

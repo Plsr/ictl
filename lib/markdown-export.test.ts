@@ -127,6 +127,32 @@ describe("formatArticleMarkdown", () => {
 
     assert.match(markdown, /> A short quote\n\nMy remark/);
   });
+
+  it("collapses multiline titles onto one heading", () => {
+    const markdown = formatArticleMarkdown(
+      article({ title: "Calm\nreading notes", notes: null, tags: [] }),
+      [],
+    );
+
+    assert.equal(markdown.startsWith("# Calm reading notes\n"), true);
+    assert.equal(markdown.includes("\nreading notes"), false);
+  });
+
+  it("escapes Markdown and HTML in titles, notes, and quotes", () => {
+    const markdown = formatArticleMarkdown(
+      article({
+        title: "Understanding <T>",
+        notes: "Keep *this* literal",
+        tags: [],
+      }),
+      [{ quote: "A *important* line", note: "See [1]" }],
+    );
+
+    assert.match(markdown, /^# Understanding \\<T\\>/m);
+    assert.match(markdown, /Keep \\\*this\\\* literal/);
+    assert.match(markdown, /> A \\\*important\\\* line/);
+    assert.match(markdown, /See \\\[1\\\]/);
+  });
 });
 
 describe("formatArchiveMarkdown", () => {

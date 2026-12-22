@@ -7,6 +7,8 @@ import {
   normalizeTag,
   normalizeTagParam,
   normalizeTags,
+  normalizeTagsUncapped,
+  parseTagDraft,
   queuePathWithTag,
   uniqueSortedTags,
 } from "./tags";
@@ -90,6 +92,20 @@ describe("normalizeTags", () => {
     assert.equal(tags.length, TAGS_MAX_COUNT);
     assert.equal(tags[0], "tag0");
     assert.equal(tags[19], "tag19");
+  });
+});
+
+describe("normalizeTagsUncapped", () => {
+  it("keeps every unique tag so callers can reject overflow", () => {
+    const input = Array.from({ length: 25 }, (_, index) => `tag${index}`);
+    assert.equal(normalizeTagsUncapped(input).length, 25);
+  });
+});
+
+describe("parseTagDraft", () => {
+  it("splits on commas and keeps spaces inside a tag", () => {
+    assert.deepEqual(parseTagDraft("long read, notes"), ["long-read", "notes"]);
+    assert.deepEqual(parseTagDraft("long read"), ["long-read"]);
   });
 });
 

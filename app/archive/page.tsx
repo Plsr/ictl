@@ -8,6 +8,7 @@ import {
   markdownExportPath,
   normalizeArchiveQuery,
 } from "@/lib/archive-search";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import { safeNextPath } from "@/lib/safe-next-path";
 import {
   articleTags,
@@ -19,8 +20,6 @@ import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import React from "react";
-
-const PAGE_SIZE = 1000;
 
 type ArchiveArticleRow = Omit<ArchiveArticle, "highlights">;
 type ArchiveHighlightRow = ArchiveHighlight & {
@@ -46,13 +45,12 @@ export default async function ArchivePage({
     redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
 
-  const [allArticles, taggedArticles] = await Promise.all([
-    getArchive(user.id, null),
-    tag ? getArchive(user.id, tag) : Promise.resolve(null),
+  const [articles, tags, archiveCount] = await Promise.all([
+    getArchive(user.id, tag),
+    getArchiveTags(user.id),
+    getArchiveCount(user.id),
   ]);
-  const articles = taggedArticles ?? allArticles;
   const visible = filterArchiveEntries(articles, query);
-  const tags = uniqueSortedTags(allArticles.map((article) => article.tags));
   const exportHref = markdownExportPath(query, tag);
   const clearHref = archivePathWithFilters("", null);
 
@@ -69,7 +67,7 @@ export default async function ArchivePage({
             hrefForTag={(value) => archivePathWithFilters(query, value)}
             className=""
           />
-          {allArticles.length > 0 ? (
+          {archiveCount > 0 ? (
             <a
               href={exportHref}
               className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
@@ -78,7 +76,7 @@ export default async function ArchivePage({
             </a>
           ) : null}
         </div>
-        {allArticles.length === 0 ? (
+        {archiveCount === 0 ? (
           <p className="mt-10 font-serif text-lg text-muted">
             Nothing archived yet. Finish an article in the{" "}
             <Link href="/" className="underline-offset-2 hover:underline">
@@ -129,35 +127,40 @@ const getArchive = async (
   const supabase = await createClient();
 
   const [articles, highlights] = await Promise.all([
-    fetchAllPages<ArchiveArticleRow>((from, to) => {
-      let request = supabase
-        .from("articles")
-        .select("id, url, title, site_name, notes, created_at, read_at, tags")
-        .eq("user_id", userId)
-        .eq("status", "archived")
-        .order("read_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, to);
+    fetchAllPages<ArchiveArticleRow>(
+      (from, to) => {
+        let request = supabase
+          .from("articles")
+          .select("id, url, title, site_name, notes, created_at, read_at, tags")
+          .eq("user_id", userId)
+          .eq("status", "archived")
+          .order("read_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to);
 
-      if (tag) {
-        request = request.contains("tags", [tag]);
-      }
+        if (tag) {
+          request = request.contains("tags", [tag]);
+        }
 
-      return request;
-    }),
-    fetchAllPages<ArchiveHighlightRow>((from, to) =>
-      supabase
-        .from("highlights")
-        .select(
-          "id, article_id, quote, note, start_offset, end_offset, created_at, articles!inner(status)",
-        )
-        .eq("user_id", userId)
-        .eq("articles.status", "archived")
-        .order("start_offset", { ascending: true })
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to),
+        return request;
+      },
+      "Could not load your archive.",
+    ),
+    fetchAllPages<ArchiveHighlightRow>(
+      (from, to) =>
+        supabase
+          .from("highlights")
+          .select(
+            "id, article_id, quote, note, start_offset, end_offset, created_at, articles!inner(status)",
+          )
+          .eq("user_id", userId)
+          .eq("articles.status", "archived")
+          .order("start_offset", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      "Could not load your archive.",
     ),
   ]);
 
@@ -179,24 +182,34 @@ const getArchive = async (
   }));
 };
 
-async function fetchAllPages<T>(
-  loadPage: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const rows: T[] = [];
+const getArchiveTags = async (userId: string): Promise<string[]> => {
+  const supabase = await createClient();
+  const data = await fetchAllPages<{ tags: string[] | null }>(
+    (from, to) =>
+      supabase
+        .from("articles")
+        .select("tags")
+        .eq("user_id", userId)
+        .eq("status", "archived")
+        .order("id", { ascending: true })
+        .range(from, to),
+    "Could not load your archive.",
+  );
 
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await loadPage(offset, offset + PAGE_SIZE - 1);
-    if (error) {
-      throw new Error("Could not load your archive.");
-    }
+  return uniqueSortedTags(data.map((row) => articleTags(row.tags)));
+};
 
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) {
-      return rows;
-    }
+const getArchiveCount = async (userId: string): Promise<number> => {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("articles")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "archived");
+
+  if (error) {
+    throw new Error("Could not load your archive.");
   }
-}
+
+  return count ?? 0;
+};

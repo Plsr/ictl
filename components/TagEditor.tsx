@@ -4,13 +4,12 @@ import { updateArticleTags } from "@/app/actions";
 import { archivePathWithFilters } from "@/lib/archive-search";
 import {
   TAGS_MAX_COUNT,
-  normalizeTag,
-  normalizeTags,
+  parseTagDraft,
   queuePathWithTag,
 } from "@/lib/tags";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerAction } from "./useServerAction";
 
 export function TagEditor({
@@ -33,34 +32,41 @@ export function TagEditor({
   const router = useRouter();
   const { isPending, error, setError, run } = useServerAction();
   const [draft, setDraft] = useState("");
+  const [currentTags, setCurrentTags] = useState(tags);
+  const tagsKey = tags.join("\0");
+  const syncedTagsKey = useRef(tagsKey);
+
+  useEffect(() => {
+    if (tagsKey === syncedTagsKey.current) {
+      return;
+    }
+    syncedTagsKey.current = tagsKey;
+    setCurrentTags(tags);
+  }, [tags, tagsKey]);
 
   const save = (next: string[]) => {
     run(
       () => updateArticleTags({ articleId, tags: next }),
       () => {
+        setCurrentTags(next);
         setDraft("");
         router.refresh();
       },
     );
   };
 
-  const addFromDraft = () => {
-    const incoming = draft.includes(",")
-      ? normalizeTags(draft)
-      : (() => {
-          const tag = normalizeTag(draft);
-          return tag ? [tag] : [];
-        })();
+  const addFromDraft = (raw = draft) => {
+    const incoming = parseTagDraft(raw);
 
     if (incoming.length === 0) {
-      if (draft.trim().length > 0) {
+      if (raw.trim().length > 0) {
         setError("Use letters, numbers, hyphens, or underscores.");
       }
       return;
     }
 
-    const next = normalizeTags([...tags, ...incoming]);
-    if (tags.length >= TAGS_MAX_COUNT && next.length === tags.length) {
+    const next = parseTagDraft([...currentTags, ...incoming].join(","));
+    if (next.length > TAGS_MAX_COUNT) {
       setError("Use at most 20 tags.");
       return;
     }
@@ -69,14 +75,14 @@ export function TagEditor({
   };
 
   const remove = (tag: string) => {
-    save(tags.filter((current) => current !== tag));
+    save(currentTags.filter((current) => current !== tag));
   };
 
   return (
     <div className={compact ? "mt-3 flex flex-col gap-2" : "flex flex-col gap-3"}>
-      {tags.length > 0 ? (
+      {currentTags.length > 0 ? (
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-          {tags.map((tag) => (
+          {currentTags.map((tag) => (
             <span key={tag} className="inline-flex items-baseline gap-1">
               <Link
                 href={hrefForTag(tag)}
@@ -116,12 +122,9 @@ export function TagEditor({
           onChange={(event) => {
             const value = event.target.value;
             if (value.includes(",")) {
-              const incoming = normalizeTags(value);
-              if (incoming.length > 0) {
-                setDraft("");
-                save(normalizeTags([...tags, ...incoming]));
-                return;
-              }
+              setDraft(value);
+              addFromDraft(value);
+              return;
             }
             setDraft(value);
           }}

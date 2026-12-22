@@ -31,12 +31,33 @@ export function normalizeTag(raw: string): string | null {
  * Deduplicates while preserving first-seen order and caps at 20 tags.
  */
 export function normalizeTags(input: string | string[]): string[] {
-  const parts = Array.isArray(input)
-    ? input
-    : typeof input === "string"
-      ? input.split(/[,\s]+/)
-      : [];
+  return collectNormalizedTags(splitTagInput(input)).slice(0, TAGS_MAX_COUNT);
+}
 
+/** Normalize without applying the 20-tag cap, so callers can reject overflow. */
+export function normalizeTagsUncapped(input: string | string[]): string[] {
+  return collectNormalizedTags(splitTagInput(input));
+}
+
+/**
+ * Parse a tag-editor draft. Commas separate tags; spaces stay inside a tag
+ * so `long read` becomes `long-read`.
+ */
+export function parseTagDraft(raw: string): string[] {
+  return collectNormalizedTags(raw.split(","));
+}
+
+function splitTagInput(input: string | string[]): string[] {
+  if (Array.isArray(input)) {
+    return input;
+  }
+  if (typeof input !== "string") {
+    return [];
+  }
+  return input.split(/[,\s]+/);
+}
+
+function collectNormalizedTags(parts: string[]): string[] {
   const seen = new Set<string>();
   const tags: string[] = [];
 
@@ -47,9 +68,6 @@ export function normalizeTags(input: string | string[]): string[] {
     }
     seen.add(tag);
     tags.push(tag);
-    if (tags.length >= TAGS_MAX_COUNT) {
-      break;
-    }
   }
 
   return tags;
