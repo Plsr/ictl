@@ -25,7 +25,7 @@ export async function authenticate(
 
   const validationError = validateAuthFields(email, password, intent);
   if (validationError) {
-    return { status: "error", intent, message: validationError };
+    return { status: "error", intent, message: validationError, email, password };
   }
 
   try {
@@ -38,7 +38,13 @@ export async function authenticate(
       });
 
       if (error) {
-        return { status: "error", intent, message: mapAuthError(error, intent) };
+        return {
+          status: "error",
+          intent,
+          message: mapAuthError(error, intent),
+          email,
+          password,
+        };
       }
 
       redirect(destination);
@@ -59,7 +65,13 @@ export async function authenticate(
     });
 
     if (error) {
-      return { status: "error", intent, message: mapAuthError(error, intent) };
+      return {
+        status: "error",
+        intent,
+        message: mapAuthError(error, intent),
+        email,
+        password,
+      };
     }
 
     const outcome = interpretSignUpResult({
@@ -73,10 +85,21 @@ export async function authenticate(
     }
 
     if (outcome.kind === "existing") {
-      return { status: "error", intent, message: outcome.message };
+      return {
+        status: "error",
+        intent,
+        message: outcome.message,
+        email,
+        password,
+      };
     }
 
-    return { status: "success", intent: "signup", message: outcome.message };
+    return {
+      status: "success",
+      intent: "signup",
+      message: outcome.message,
+      email,
+    };
   } catch (error) {
     unstable_rethrow(error);
     return {
@@ -86,6 +109,8 @@ export async function authenticate(
         error instanceof Error ? { message: error.message, name: error.name } : null,
         intent,
       ),
+      email,
+      password,
     };
   }
 }

@@ -65,7 +65,7 @@ export default async function ArchivePage({
             </Link>
           </div>
         ) : (
-          <div className="mt-8 border-t border-rule">
+          <div className="mt-8 divide-y divide-rule">
             {visible.map((article) => (
               <React.Fragment key={article.id}>
                 <ArchiveEntry article={article} />

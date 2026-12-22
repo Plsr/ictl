@@ -26,7 +26,7 @@ export const SaveArticleForm = () => {
 
   return (
     <form action={handleSubmit} className="flex flex-col gap-2">
-      <div className="flex flex-col gap-3 border-b border-rule pb-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 border-b border-rule pb-3 focus-within:border-accent sm:flex-row sm:items-end">
         <label className="sr-only" htmlFor="article-url">
           Article URL
         </label>
@@ -41,7 +41,7 @@ export const SaveArticleForm = () => {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           disabled={pending}
-          className="min-w-0 flex-1 border-0 bg-transparent px-0 py-2 font-serif text-lg text-foreground outline-none placeholder:text-muted/80"
+          className="min-w-0 flex-1 border-0 bg-transparent px-0 py-2 font-serif text-lg text-foreground outline-none placeholder:text-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
         />
         <button
           type="submit"

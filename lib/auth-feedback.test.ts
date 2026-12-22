@@ -4,6 +4,7 @@ import {
   existingAccountGuidance,
   idleSubmitLabel,
   interpretSignUpResult,
+  preservedLoginFields,
   isObfuscatedExistingUser,
   mapAuthError,
   parseAuthIntent,
@@ -154,9 +155,33 @@ describe("interpretSignUpResult", () => {
 
 describe("submit labels", () => {
   it("uses distinct idle and pending copy for each mode", () => {
-    assert.equal(idleSubmitLabel("signin"), "Sign in");
-    assert.equal(idleSubmitLabel("signup"), "Create account");
+    assert.equal(idleSubmitLabel("signin"), "Sign in →");
+    assert.equal(idleSubmitLabel("signup"), "Create account →");
     assert.equal(pendingSubmitLabel("signin"), "Signing in…");
     assert.equal(pendingSubmitLabel("signup"), "Creating account…");
+  });
+});
+
+describe("preservedLoginFields", () => {
+  it("keeps the typed email and password after a failed submission", () => {
+    assert.deepEqual(
+      preservedLoginFields({
+        email: "reader@example.com",
+        password: "secret1",
+        outcome: "error",
+      }),
+      { email: "reader@example.com", password: "secret1" },
+    );
+  });
+
+  it("clears the password after a successful sign-up confirmation", () => {
+    assert.deepEqual(
+      preservedLoginFields({
+        email: " reader@example.com ",
+        password: "secret1",
+        outcome: "success",
+      }),
+      { email: "reader@example.com", password: "" },
+    );
   });
 });

@@ -14,27 +14,28 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
     : `Saved ${format(new Date(article.created_at), "d MMM yyyy")}`;
 
   return (
-    <article className="border-b border-rule py-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link
-          href={`/articles/${article.id}`}
-          className="font-serif text-[1.35rem] leading-snug font-medium break-words text-foreground underline-offset-4 hover:underline"
-        >
-          {article.title}
-        </Link>
-        {originalUrl ? (
-          <a
-            href={originalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[11px] tracking-[0.08em] uppercase text-muted underline-offset-2 hover:underline"
-          >
-            Original
-          </a>
-        ) : null}
-      </div>
+    <article className="py-5">
+      <Link
+        href={`/articles/${article.id}`}
+        className="font-serif text-[1.35rem] leading-snug font-medium break-words text-foreground underline-offset-4 hover:underline"
+      >
+        {article.title}
+      </Link>
       <p className="mt-2 text-[11px] tracking-[0.08em] uppercase text-muted">
         {site} · {dateLabel}
+        {originalUrl ? (
+          <>
+            {" · "}
+            <a
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 hover:underline"
+            >
+              Original
+            </a>
+          </>
+        ) : null}
       </p>
       <ArchiveNoteEditor
         key={`${article.id}:${article.notes ?? ""}`}

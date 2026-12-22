@@ -53,7 +53,7 @@ export default async function Index() {
             Your queue is empty. Paste a link above to save your first article.
           </p>
         ) : (
-          <div className="mt-8 border-t border-rule">
+          <div className="mt-8 divide-y divide-rule">
             {articles.map((article) => (
               <React.Fragment key={article.id}>
                 <ArticleListItem article={article} />

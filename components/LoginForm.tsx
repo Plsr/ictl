@@ -9,8 +9,13 @@ import {
 } from "@/lib/auth-feedback";
 import { useActionState, useState } from "react";
 
+const fieldClass =
+  "w-full border-0 border-b border-rule bg-transparent px-0 py-2 text-base text-foreground outline-none placeholder:text-muted/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60";
+
 export function LoginForm({ nextPath }: { nextPath: string | null }) {
   const [intent, setIntent] = useState<AuthIntent>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [state, formAction, pending] = useActionState(authenticate, AUTH_FORM_IDLE);
   const showingSuccess = state.status === "success" && intent === "signup";
   const showingError = state.status === "error" && state.intent === intent;
@@ -55,8 +60,10 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
             inputMode="email"
             placeholder="you@example.com"
             required
-            disabled={pending}
-            className="w-full border-0 border-b border-rule bg-transparent px-0 py-2 text-base text-foreground outline-none placeholder:text-muted/70 focus:border-foreground"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            readOnly={pending}
+            className={fieldClass}
           />
         </div>
 
@@ -72,8 +79,10 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
             placeholder="••••••••"
             required
             minLength={intent === "signup" ? 6 : undefined}
-            disabled={pending}
-            className="w-full border-0 border-b border-rule bg-transparent px-0 py-2 text-base text-foreground outline-none placeholder:text-muted/70 focus:border-foreground"
+            value={showingSuccess ? "" : password}
+            onChange={(event) => setPassword(event.target.value)}
+            readOnly={pending}
+            className={fieldClass}
           />
           {intent === "signup" ? (
             <p className="text-[11px] tracking-[0.08em] uppercase text-muted">

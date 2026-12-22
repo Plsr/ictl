@@ -4,8 +4,14 @@ export type AuthIntent = "signin" | "signup";
 
 export type AuthFormState =
   | { status: "idle" }
-  | { status: "error"; intent: AuthIntent; message: string }
-  | { status: "success"; intent: "signup"; message: string };
+  | {
+      status: "error";
+      intent: AuthIntent;
+      message: string;
+      email: string;
+      password: string;
+    }
+  | { status: "success"; intent: "signup"; message: string; email: string };
 
 export const AUTH_FORM_IDLE: AuthFormState = { status: "idle" };
 
@@ -183,7 +189,23 @@ export function pendingSubmitLabel(intent: AuthIntent): string {
 }
 
 export function idleSubmitLabel(intent: AuthIntent): string {
-  return intent === "signup" ? "Create account" : "Sign in";
+  return intent === "signup" ? "Create account →" : "Sign in →";
+}
+
+export function preservedLoginFields({
+  email,
+  password,
+  outcome,
+}: {
+  email: string;
+  password: string;
+  outcome: "error" | "success";
+}): { email: string; password: string } {
+  if (outcome === "success") {
+    return { email: email.trim(), password: "" };
+  }
+
+  return { email, password };
 }
 
 function passwordRequirementMessage(rawMessage: string | null | undefined): string {

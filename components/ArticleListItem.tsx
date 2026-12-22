@@ -36,7 +36,7 @@ export const ArticleListItem = ({ article }: Props) => {
     .join(" · ");
 
   return (
-    <article className="border-b border-rule py-5">
+    <article className="py-5">
       <Link
         href={`/articles/${article.id}`}
         className="font-serif text-[1.35rem] leading-snug font-medium break-words text-foreground underline-offset-4 hover:underline"

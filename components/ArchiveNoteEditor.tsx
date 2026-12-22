@@ -97,7 +97,7 @@ export function ArchiveNoteEditor({
         rows={3}
         placeholder="What do you want to remember?"
         disabled={isPending}
-        className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none"
+        className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
       />
       <div className="flex flex-wrap items-center gap-4">
         <button

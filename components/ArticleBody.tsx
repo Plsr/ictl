@@ -475,7 +475,7 @@ function HighlightPopover({
         disabled={isPending}
         placeholder="Optional note"
         autoComplete="off"
-        className="w-full border border-rule bg-transparent px-3 py-2 text-base outline-none"
+        className="w-full border border-rule bg-transparent px-3 py-2 text-base outline-none focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
       />
       <div className="flex flex-wrap items-center justify-end gap-4">
         {onDelete ? (
