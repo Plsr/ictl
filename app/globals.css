@@ -31,6 +31,10 @@
   }
 }
 
+.reader-main :is(a, button, input, textarea, select, summary, [tabindex]) {
+  scroll-margin-top: 5rem;
+}
+
 .reader-serif {
   font-family:
     Iowan Old Style, "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
@@ -38,7 +42,7 @@
 
 .article-prose {
   width: 100%;
-  max-width: 65ch;
+  max-width: 100%;
   color: hsl(var(--foreground));
   font-size: 1.0625rem;
   line-height: 1.75;

@@ -37,7 +37,7 @@ export function ReaderActions({
   };
 
   return (
-    <div className="flex flex-col items-stretch gap-1 sm:items-end">
+    <div className="flex flex-col items-stretch gap-1">
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"

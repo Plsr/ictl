@@ -1,5 +1,6 @@
 import { ArticleBody } from "@/components/ArticleBody";
 import { ArticleNotes } from "@/components/ArticleNotes";
+import AuthButton from "@/components/AuthButton";
 import { HighlightsList } from "@/components/HighlightsList";
 import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
@@ -71,8 +72,8 @@ export default async function ArticlePage({
   return (
     <div className="w-full flex-1">
       <div className="sticky top-0 z-30 border-b border-foreground/10 bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
+          <div className="flex shrink-0 items-center gap-3">
             <Link
               href="/"
               className="shrink-0 text-sm font-semibold tracking-tight"
@@ -81,26 +82,16 @@ export default async function ArticlePage({
             </Link>
             <NavLinks />
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <ReaderActions articleId={article.id} status={status} />
-            {originalUrl ? (
-              <a
-                href={originalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
-              >
-                Original
-              </a>
-            ) : null}
+          <div className="min-w-0">
+            <AuthButton compact />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl px-4 pt-8 pb-24">
-        <div className="mx-auto flex w-full max-w-[65ch] flex-col">
-          <header className="mb-8">
-            <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+      <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
+        <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[minmax(16rem,22rem)_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-12">
+          <header className="scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+            <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl xl:text-3xl">
               {article.title}
             </h1>
             <p className="mt-3 text-sm leading-6 text-slate-500">
@@ -113,47 +104,62 @@ export default async function ArticlePage({
               })}
             </p>
             {originalUrl ? (
-              <a
-                href={originalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 block text-sm break-all text-slate-500 underline-offset-2 hover:underline"
-              >
-                {originalUrl}
-              </a>
+              <div className="mt-3 flex flex-col items-start gap-1">
+                <a
+                  href={originalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
+                >
+                  Original
+                </a>
+                <a
+                  href={originalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block max-w-full px-2 text-sm break-all text-slate-500 underline-offset-2 hover:underline"
+                >
+                  {originalUrl}
+                </a>
+              </div>
             ) : null}
+            <div className="mt-4">
+              <ReaderActions articleId={article.id} status={status} />
+            </div>
           </header>
 
-          {readableHtml ? (
-            <ArticleBody articleId={article.id} html={readableHtml} highlights={highlights} />
-          ) : (
-            <Fallback originalUrl={originalUrl} />
-          )}
+          <div className="flex w-full max-w-[65ch] flex-col">
+            {readableHtml ? (
+              <ArticleBody articleId={article.id} html={readableHtml} highlights={highlights} />
+            ) : (
+              <Fallback originalUrl={originalUrl} />
+            )}
 
-          <section aria-labelledby="notes-heading" className="mt-14 border-t border-foreground/10 pt-8">
-            <h2 id="notes-heading" className="text-lg font-semibold tracking-tight">
-              Notes & Summary
-            </h2>
-            <p className="mt-1 mb-4 text-sm text-slate-500">
-              A short takeaway you can find later.
-            </p>
-            <ArticleNotes
-              key={`${article.id}:${article.notes ?? ""}`}
-              articleId={article.id}
-              notes={article.notes}
-            />
-          </section>
+            <section aria-labelledby="notes-heading" className="mt-14 border-t border-foreground/10 pt-8">
+              <h2 id="notes-heading" className="text-lg font-semibold tracking-tight">
+                Notes & Summary
+              </h2>
+              <p className="mt-1 mb-4 text-sm text-slate-500">
+                A short takeaway you can find later.
+              </p>
+              <ArticleNotes
+                key={`${article.id}:${article.notes ?? ""}`}
+                articleId={article.id}
+                notes={article.notes}
+              />
+            </section>
 
-          <section aria-labelledby="highlights-heading" className="mt-10">
-            <h2 id="highlights-heading" className="mb-4 text-lg font-semibold tracking-tight">
-              Highlights
-            </h2>
-            <HighlightsList
-              key={article.id}
-              highlights={highlights}
-              canHighlight={readableHtml !== null}
-            />
-          </section>
+            <section aria-labelledby="highlights-heading" className="mt-10">
+              <h2 id="highlights-heading" className="mb-4 text-lg font-semibold tracking-tight">
+                Highlights
+              </h2>
+              <HighlightsList
+                key={article.id}
+                highlights={highlights}
+                canHighlight={readableHtml !== null}
+              />
+            </section>
+          </div>
         </div>
       </div>
     </div>
