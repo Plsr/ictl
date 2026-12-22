@@ -110,4 +110,15 @@ describe("extractSharedUrl", () => {
       "https://example.com/trimmed",
     );
   });
+
+  it("preserves trailing punctuation on a complete url param", () => {
+    assert.equal(
+      extractSharedUrl({ url: "https://en.wikipedia.org/wiki/Yahoo!" }),
+      "https://en.wikipedia.org/wiki/Yahoo!",
+    );
+    assert.equal(
+      extractSharedUrl({ text: "Check out https://example.com/post!" }),
+      "https://example.com/post",
+    );
+  });
 });

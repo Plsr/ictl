@@ -12,10 +12,29 @@ export function extractSharedUrl({
   url?: string | null;
   text?: string | null;
 }): string | null {
-  return firstHttpUrl(url) ?? firstHttpUrl(text);
+  return (
+    completeHttpUrl(url) ??
+    completeHttpUrl(text) ??
+    scannedHttpUrl(url) ??
+    scannedHttpUrl(text)
+  );
 }
 
-function firstHttpUrl(value: string | null | undefined): string | null {
+/** A complete `url` value is kept as-is, including trailing punctuation. */
+function completeHttpUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) {
+    return null;
+  }
+
+  return normalizeHttpUrl(trimmed);
+}
+
+function scannedHttpUrl(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
     return null;
   }
@@ -23,13 +42,6 @@ function firstHttpUrl(value: string | null | undefined): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
-  }
-
-  if (!/\s/.test(trimmed)) {
-    const direct = normalizeHttpUrl(stripTrailingPunctuation(trimmed));
-    if (direct) {
-      return direct;
-    }
   }
 
   const matches = trimmed.match(HTTP_URL_PATTERN) ?? [];
