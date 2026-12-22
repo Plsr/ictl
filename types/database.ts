@@ -18,6 +18,7 @@ export type QueueArticle = Pick<
   | "reading_time_minutes"
   | "reading_progress"
   | "created_at"
+  | "tags"
 >;
 
 export type ReaderHighlight = Pick<
@@ -29,7 +30,14 @@ export type ArchiveHighlight = Pick<Highlight, "id" | "quote" | "note">;
 
 export type ArchiveArticle = Pick<
   Article,
-  "id" | "url" | "title" | "site_name" | "notes" | "created_at" | "read_at"
+  | "id"
+  | "url"
+  | "title"
+  | "site_name"
+  | "notes"
+  | "created_at"
+  | "read_at"
+  | "tags"
 > & {
   highlights: ArchiveHighlight[];
 };

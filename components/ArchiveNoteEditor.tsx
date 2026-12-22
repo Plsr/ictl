@@ -2,7 +2,7 @@
 
 import { updateArticleNotes } from "@/app/actions";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerAction } from "./useServerAction";
 
 const NOTES_MAX = 10_000;
@@ -10,9 +10,13 @@ const NOTES_MAX = 10_000;
 export function ArchiveNoteEditor({
   articleId,
   notes,
+  beside,
+  below,
 }: {
   articleId: string;
   notes: string | null;
+  beside?: ReactNode;
+  below?: ReactNode;
 }) {
   const router = useRouter();
   const { isPending, error, setError, run } = useServerAction();
@@ -21,6 +25,15 @@ export function ArchiveNoteEditor({
   const [committed, setCommitted] = useState(saved);
   const [draft, setDraft] = useState(saved);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [prevNotesProp, setPrevNotesProp] = useState(saved);
+
+  if (saved !== prevNotesProp) {
+    setPrevNotesProp(saved);
+    setCommitted(saved);
+    if (!editing) {
+      setDraft(saved);
+    }
+  }
 
   useEffect(() => {
     if (!editing) {
@@ -62,65 +75,73 @@ export function ArchiveNoteEditor({
             {committed}
           </p>
         ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            setDraft(committed);
-            setError(null);
-            setEditing(true);
-          }}
-          className="self-start text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {committed ? "Edit note" : "Add note"}
-        </button>
+        <div className="flex flex-wrap items-baseline gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(committed);
+              setError(null);
+              setEditing(true);
+            }}
+            className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {committed ? "Edit note" : "Add note"}
+          </button>
+          {beside}
+        </div>
+        {below}
       </div>
     );
   }
 
   return (
-    <form
-      className="mt-3 flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <label className="sr-only" htmlFor={`archive-note-${articleId}`}>
-        Article note
-      </label>
-      <textarea
-        ref={textareaRef}
-        id={`archive-note-${articleId}`}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        maxLength={NOTES_MAX}
-        rows={3}
-        placeholder="What do you want to remember?"
-        disabled={isPending}
-        className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
-      />
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="submit"
+    <div className="mt-3 flex flex-col gap-2">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <label className="sr-only" htmlFor={`archive-note-${articleId}`}>
+          Article note
+        </label>
+        <textarea
+          ref={textareaRef}
+          id={`archive-note-${articleId}`}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          maxLength={NOTES_MAX}
+          rows={3}
+          placeholder="What do you want to remember?"
           disabled={isPending}
-          className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
-        >
-          {isPending ? "Saving…" : "Save note"}
-        </button>
-        <button
-          type="button"
-          onClick={closeEditor}
-          disabled={isPending}
-          className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
-        >
-          Cancel
-        </button>
-        {error ? (
-          <p className="text-sm text-accent" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </form>
+          className="w-full resize-y border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"
+        />
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="submit"
+            disabled={isPending}
+            className="text-sm text-accent underline-offset-4 hover:underline disabled:opacity-60"
+          >
+            {isPending ? "Saving…" : "Save note"}
+          </button>
+          <button
+            type="button"
+            onClick={closeEditor}
+            disabled={isPending}
+            className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          {beside}
+          {error ? (
+            <p className="text-sm text-accent" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </form>
+      {below}
+    </div>
   );
 }

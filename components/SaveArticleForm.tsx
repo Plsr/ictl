@@ -4,7 +4,11 @@ import { saveArticle } from "@/app/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-export const SaveArticleForm = () => {
+export const SaveArticleForm = ({
+  clearTagFilterOnSave = false,
+}: {
+  clearTagFilterOnSave?: boolean;
+}) => {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +24,9 @@ export const SaveArticleForm = () => {
       }
 
       setUrl("");
+      if (clearTagFilterOnSave) {
+        router.push("/");
+      }
       router.refresh();
     });
   };

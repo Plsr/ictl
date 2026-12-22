@@ -25,13 +25,34 @@ export function normalizeArchiveQuery(
 }
 
 export function archivePathWithQuery(query: string): string {
-  const normalized = normalizeArchiveQuery(query);
-  if (!normalized) {
-    return "/archive";
-  }
+  return archivePathWithFilters(query);
+}
+
+export function archivePathWithFilters(
+  query: string | string[] | null | undefined,
+  tag?: string | null,
+): string {
   const params = new URLSearchParams();
-  params.set("q", normalized);
-  return `/archive?${params.toString()}`;
+  const normalized = normalizeArchiveQuery(query);
+  if (normalized) {
+    params.set("q", normalized);
+  }
+  if (tag) {
+    params.set("tag", tag);
+  }
+  const search = params.toString();
+  return search ? `/archive?${search}` : "/archive";
+}
+
+export function markdownExportPath(
+  query: string | string[] | null | undefined,
+  tag?: string | null,
+): string {
+  const archivePath = archivePathWithFilters(query, tag);
+  const search = archivePath.includes("?")
+    ? archivePath.slice(archivePath.indexOf("?"))
+    : "";
+  return `/api/export/markdown${search}`;
 }
 
 export function filterArchiveEntries<T extends ArchiveSearchEntry>(

@@ -1,11 +1,20 @@
 "use client";
 
-import { archivePathWithQuery, normalizeArchiveQuery } from "@/lib/archive-search";
+import {
+  archivePathWithFilters,
+  normalizeArchiveQuery,
+} from "@/lib/archive-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function ArchiveSearch({ query }: { query: string }) {
+export function ArchiveSearch({
+  query,
+  tag,
+}: {
+  query: string;
+  tag: string | null;
+}) {
   const router = useRouter();
   const [value, setValue] = useState(query);
   const active = normalizeArchiveQuery(query).length > 0;
@@ -17,9 +26,10 @@ export function ArchiveSearch({ query }: { query: string }) {
       method="get"
       onSubmit={(event) => {
         event.preventDefault();
-        router.push(archivePathWithQuery(value));
+        router.push(archivePathWithFilters(value, tag));
       }}
     >
+      {tag ? <input type="hidden" name="tag" value={tag} /> : null}
       <label className="sr-only" htmlFor="archive-search">
         Search archive
       </label>
@@ -42,7 +52,7 @@ export function ArchiveSearch({ query }: { query: string }) {
         </button>
         {active ? (
           <Link
-            href="/archive"
+            href={archivePathWithFilters("", tag)}
             className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
           >
             Clear
