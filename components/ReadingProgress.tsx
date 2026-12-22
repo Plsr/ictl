@@ -2,10 +2,12 @@
 
 import {
   computeReadingProgress,
+  isLayoutShiftObservation,
   isScrollbarPointer,
   scrollYForProgress,
   shouldResumeProgress,
   shouldSaveReadingProgress,
+  type LayoutObservation,
   type ReadingProgressMetrics,
 } from "@/lib/reading-progress";
 import {
@@ -23,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 const PROSE_SELECTOR = ".article-prose";
 const SAVE_DEBOUNCE_MS = 1750;
 const RESTORE_ATTEMPTS = 30;
+const RESTORE_SETTLE_MS = 1500;
 const CUE_DISMISS_MS = 6000;
 const SCROLL_KEYS = new Set([
   "ArrowDown",
@@ -52,6 +55,7 @@ export function ReadingProgress({
   const userScrolledRef = useRef(false);
   const programmaticRef = useRef(false);
   const restoredRef = useRef(false);
+  const restoreSettledRef = useRef(false);
   const cueShownRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -86,6 +90,7 @@ export function ReadingProgress({
     userScrolledRef.current = false;
     programmaticRef.current = false;
     restoredRef.current = false;
+    restoreSettledRef.current = false;
     cueShownRef.current = false;
 
     const articlePath = `/api/articles/${articleId}/progress`;
@@ -239,6 +244,19 @@ export function ReadingProgress({
       scheduleSave(next);
     };
 
+    const readLayout = (): LayoutObservation => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+    });
+
+    let lastLayout = readLayout();
+    let layoutShiftPending = false;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const rememberLayout = () => {
+      lastLayout = readLayout();
+    };
+
     const restoreIfNeeded = () => {
       if (restoredRef.current || userIntentRef.current) {
         restoredRef.current = true;
@@ -297,15 +315,50 @@ export function ReadingProgress({
     frame = requestAnimationFrame(attemptRestore);
 
     const prose = document.querySelector(PROSE_SELECTOR);
-    const resizeObserver =
+    let resizeObserver: ResizeObserver | null = null;
+
+    const finishRestoreWindow = () => {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      restoreSettledRef.current = true;
+      resizeObserver?.disconnect();
+      rememberLayout();
+      layoutShiftPending = false;
+    };
+
+    const scheduleRestoreSettle = () => {
+      if (restoreSettledRef.current) {
+        return;
+      }
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+      }
+      settleTimer = setTimeout(() => {
+        settleTimer = null;
+        finishRestoreWindow();
+      }, RESTORE_SETTLE_MS);
+    };
+
+    resizeObserver =
       prose instanceof HTMLElement
         ? new ResizeObserver(() => {
+            const nextLayout = readLayout();
+            if (isLayoutShiftObservation(lastLayout, nextLayout)) {
+              layoutShiftPending = true;
+              lastLayout = nextLayout;
+            }
+            if (restoreSettledRef.current) {
+              return;
+            }
             if (
               !userIntentRef.current &&
               shouldResumeProgress(savedProgress, Boolean(window.location.hash))
             ) {
               restoredRef.current = false;
               restoreIfNeeded();
+              scheduleRestoreSettle();
               return;
             }
             if (userScrolledRef.current) {
@@ -317,8 +370,17 @@ export function ReadingProgress({
       resizeObserver.observe(prose);
     }
 
+    if (shouldResumeProgress(savedProgress, Boolean(window.location.hash))) {
+      scheduleRestoreSettle();
+    } else {
+      finishRestoreWindow();
+    }
+
     const markUserIntent = () => {
       userIntentRef.current = true;
+      if (!restoreSettledRef.current) {
+        finishRestoreWindow();
+      }
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -347,22 +409,42 @@ export function ReadingProgress({
     };
 
     const onScroll = () => {
+      const nextLayout = readLayout();
+      const layoutShifted =
+        layoutShiftPending || isLayoutShiftObservation(lastLayout, nextLayout);
+      lastLayout = nextLayout;
+      layoutShiftPending = false;
+
       if (programmaticRef.current) {
         setProgress(readProgress());
         return;
       }
-      if (!userIntentRef.current) {
-        if (restoredRef.current) {
-          setProgress(readProgress());
+      if (!restoreSettledRef.current) {
+        if (!userIntentRef.current) {
+          if (restoredRef.current) {
+            setProgress(readProgress());
+          }
+          return;
         }
+      } else if (layoutShifted) {
+        setProgress(readProgress());
         return;
       }
       if (!restoredRef.current) {
         restoredRef.current = true;
       }
+      userIntentRef.current = true;
       userScrolledRef.current = true;
       setResumedAt(null);
       updateFromScroll();
+    };
+
+    const onResize = () => {
+      const nextLayout = readLayout();
+      if (isLayoutShiftObservation(lastLayout, nextLayout)) {
+        layoutShiftPending = true;
+        lastLayout = nextLayout;
+      }
     };
 
     const onPageHide = () => {
@@ -376,6 +458,7 @@ export function ReadingProgress({
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
     window.addEventListener("wheel", markUserIntent, { passive: true });
     window.addEventListener("touchmove", markUserIntent, { passive: true });
     window.addEventListener("pointerdown", onPointerDown);
@@ -385,7 +468,11 @@ export function ReadingProgress({
 
     return () => {
       cancelAnimationFrame(frame);
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+      }
       resizeObserver?.disconnect();
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", markUserIntent);
       window.removeEventListener("touchmove", markUserIntent);

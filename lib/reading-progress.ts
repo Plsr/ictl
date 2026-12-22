@@ -113,6 +113,31 @@ export function isScrollbarPointer(
   return overlayVertical || overlayHorizontal;
 }
 
+export type LayoutObservation = {
+  scrollHeight: number;
+  innerHeight: number;
+};
+
+export function isLayoutShiftObservation(
+  previous: LayoutObservation,
+  next: LayoutObservation,
+): boolean {
+  if (
+    ![
+      previous.scrollHeight,
+      previous.innerHeight,
+      next.scrollHeight,
+      next.innerHeight,
+    ].every(Number.isFinite)
+  ) {
+    return false;
+  }
+  return (
+    previous.scrollHeight !== next.scrollHeight ||
+    previous.innerHeight !== next.innerHeight
+  );
+}
+
 export function shouldSaveReadingProgress(
   previous: number,
   next: number,

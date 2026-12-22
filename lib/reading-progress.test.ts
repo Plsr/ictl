@@ -5,6 +5,7 @@ import {
   computeReadingProgress,
   formatProgressMeta,
   scrollYForProgress,
+  isLayoutShiftObservation,
   isScrollbarPointer,
   shouldResumeProgress,
   shouldSaveReadingProgress,
@@ -167,6 +168,42 @@ describe("isScrollbarPointer", () => {
   it("does not treat content clicks as classic scrollbar hits", () => {
     assert.equal(isScrollbarPointer(1260, 40, 1264, 800, 1280, 800), false);
     assert.equal(isScrollbarPointer(1264, 40, 1264, 800, 1280, 800), true);
+  });
+});
+
+describe("isLayoutShiftObservation", () => {
+  it("detects document or viewport size changes", () => {
+    assert.equal(
+      isLayoutShiftObservation(
+        { scrollHeight: 4000, innerHeight: 800 },
+        { scrollHeight: 4200, innerHeight: 800 },
+      ),
+      true,
+    );
+    assert.equal(
+      isLayoutShiftObservation(
+        { scrollHeight: 4000, innerHeight: 800 },
+        { scrollHeight: 4000, innerHeight: 700 },
+      ),
+      true,
+    );
+    assert.equal(
+      isLayoutShiftObservation(
+        { scrollHeight: 4000, innerHeight: 800 },
+        { scrollHeight: 4000, innerHeight: 800 },
+      ),
+      false,
+    );
+  });
+
+  it("ignores non-finite measurements", () => {
+    assert.equal(
+      isLayoutShiftObservation(
+        { scrollHeight: Number.NaN, innerHeight: 800 },
+        { scrollHeight: 4000, innerHeight: 800 },
+      ),
+      false,
+    );
   });
 });
 
