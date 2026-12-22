@@ -4,6 +4,7 @@ import AuthButton from "@/components/AuthButton";
 import { HighlightsList } from "@/components/HighlightsList";
 import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
+import { ReaderRail } from "@/components/ReaderRail";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { safeNextPath } from "@/lib/safe-next-path";
@@ -90,51 +91,53 @@ export default async function ArticlePage({
 
       <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
         <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-10">
-          <header className="min-w-0">
-            <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
-              {article.title}
-            </h1>
-            <p className="mt-3 text-sm leading-6 break-words text-slate-500 xl:mt-2 xl:text-xs xl:leading-5">
-              {metaLine({
-                author,
-                site: siteLabel(article.site_name, article.url),
-                readingTime: readingTimeLabel(article.reading_time_minutes),
-                saved: `Saved ${format(new Date(article.created_at), "do MMM, yyyy")}`,
-                archived: status === "archived",
-              })}
-            </p>
-            {originalUrl ? (
-              <div className="mt-3 flex flex-col items-start gap-1 xl:mt-2">
-                <a
-                  href={originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
-                >
-                  Original
-                </a>
-                <a
-                  href={originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block max-w-full text-sm break-words text-slate-500 underline-offset-2 hover:underline xl:hidden"
-                >
-                  {withWrapOpportunities(originalUrl)}
-                </a>
-                <a
-                  href={originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hidden max-w-full text-xs leading-5 break-words text-slate-500 underline-offset-2 hover:underline xl:block"
-                >
-                  {withWrapOpportunities(hostnameWithoutWww(originalUrl))}
-                </a>
+          <ReaderRail>
+            <header className="min-w-0">
+              <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
+                {article.title}
+              </h1>
+              <p className="mt-3 text-sm leading-6 break-words text-slate-500 xl:mt-2 xl:text-xs xl:leading-5">
+                {metaLine({
+                  author,
+                  site: siteLabel(article.site_name, article.url),
+                  readingTime: readingTimeLabel(article.reading_time_minutes),
+                  saved: `Saved ${format(new Date(article.created_at), "do MMM, yyyy")}`,
+                  archived: status === "archived",
+                })}
+              </p>
+              {originalUrl ? (
+                <div className="mt-3 flex flex-col items-start gap-1 xl:mt-2">
+                  <a
+                    href={originalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
+                  >
+                    Original
+                  </a>
+                  <a
+                    href={originalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block max-w-full text-sm break-words text-slate-500 underline-offset-2 hover:underline xl:hidden"
+                  >
+                    {withWrapOpportunities(originalUrl)}
+                  </a>
+                  <a
+                    href={originalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hidden max-w-full text-xs leading-5 break-words text-slate-500 underline-offset-2 hover:underline xl:block"
+                  >
+                    {withWrapOpportunities(hostnameWithoutWww(originalUrl))}
+                  </a>
+                </div>
+              ) : null}
+              <div className="mt-4 xl:mt-3">
+                <ReaderActions articleId={article.id} status={status} />
               </div>
-            ) : null}
-            <div className="mt-4 xl:mt-3">
-              <ReaderActions articleId={article.id} status={status} />
-            </div>
-          </header>
+            </header>
+          </ReaderRail>
 
           <div className="flex w-full max-w-[65ch] flex-col">
             {readableHtml ? (
