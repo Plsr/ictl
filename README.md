@@ -1,35 +1,63 @@
 # ictl
 
-**ictl** ("I'll check that later") is a calm read-it-later app.
+**ictl** ("I'll check that later") is a personal read-it-later app. Save a link, read a clean copy, and keep what mattered.
 
-Product direction lives in [`docs/SPEC.md`](docs/SPEC.md).
+Live app: [https://ictl.vercel.app](https://ictl.vercel.app)
+
+## What it is
+
+ictl combines Instapaper-style reading with Pinboard-style personal archiving.
+
+- **Read.** A calm, typeset reader with Paper and Evening themes, reading progress, and auto-resume. Select a passage to save a highlight, with an optional note.
+- **Keep.** Personal notes and summaries, `#tag` organization and filtering, search, and Markdown export.
+- **Save.** Paste a URL in the Queue, confirm a save on `/save`, drag the browser bookmarklet, or share a link to the installed PWA through the Web Share Target.
+
+## Tech stack
+
+- Next.js (App Router), React, TypeScript, and Tailwind CSS
+- Supabase Auth and Postgres with Row Level Security
+- Mozilla Readability for article extraction, and sanitize-html for the stored copy
+- Node.js test runner (`npm test`)
 
 ## Local development
 
-1. Copy `.env.example` to `.env.local` and fill in values from your Supabase project:
+You need Node.js and a Supabase project.
+
+1. Copy `.env.example` to `.env.local` and fill in values from the Supabase project API settings:
 
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
 
-2. Install dependencies and start the app:
+2. Apply the SQL files in [`supabase/migrations/`](supabase/migrations/) to that project, in filename order. With the Supabase CLI linked to the project:
+
+   ```bash
+   npx supabase db push
+   ```
+
+   You can also run each file in the Supabase SQL editor.
+
+3. Install dependencies and start the app:
 
    ```bash
    npm install
    npm run dev
    ```
 
-3. Open [http://localhost:3000](http://localhost:3000).
+4. Open [http://localhost:3000](http://localhost:3000).
 
-## Database
-
-Schema and Row Level Security policies live in [`supabase/migrations`](supabase/migrations). The live project is `ictl-v2`.
-
-Regenerate TypeScript types after a schema change:
+Useful checks:
 
 ```bash
-npx supabase gen types typescript --project-id lstujvlcosqlsjcgfuzk --schema public > types/supabase.ts
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
 
-Domain aliases for generated rows live in [`types/database.ts`](types/database.ts).
+## Deployment
+
+Production runs on Vercel (Hobby / free tier) with Supabase (Free tier). Keep both services on those free plans.
+
+Product direction is in [`docs/SPEC.md`](docs/SPEC.md). Contributor and merge rules are in [`AGENTS.md`](AGENTS.md).
