@@ -387,7 +387,7 @@ export function ReadingProgress({
       if (isEditableTarget(event.target)) {
         return;
       }
-      if (SCROLL_KEYS.has(event.key) || event.key === "Tab") {
+      if (SCROLL_KEYS.has(event.key)) {
         markUserIntent();
       }
     };

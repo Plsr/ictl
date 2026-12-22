@@ -104,13 +104,10 @@ export function isScrollbarPointer(
     return true;
   }
 
-  const overlayVertical =
+  return (
     viewportWidth <= clientWidth &&
-    clientX >= viewportWidth - SCROLLBAR_OVERLAY_GUTTER_PX;
-  const overlayHorizontal =
-    viewportHeight <= clientHeight &&
-    clientY >= viewportHeight - SCROLLBAR_OVERLAY_GUTTER_PX;
-  return overlayVertical || overlayHorizontal;
+    clientX >= viewportWidth - SCROLLBAR_OVERLAY_GUTTER_PX
+  );
 }
 
 export type LayoutObservation = {

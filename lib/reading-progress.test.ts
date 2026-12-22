@@ -161,7 +161,7 @@ describe("isScrollbarPointer", () => {
 
   it("detects overlay scrollbars that sit inside the layout viewport", () => {
     assert.equal(isScrollbarPointer(1272, 40, 1280, 800, 1280, 800), true);
-    assert.equal(isScrollbarPointer(40, 792, 1280, 800, 1280, 800), true);
+    assert.equal(isScrollbarPointer(40, 792, 1280, 800, 1280, 800), false);
     assert.equal(isScrollbarPointer(1200, 400, 1280, 800, 1280, 800), false);
   });
 
