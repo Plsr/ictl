@@ -1,4 +1,4 @@
-const HTTP_URL_PATTERN = /https?:\/\/\S+/gi;
+const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"`]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?'"`>}]+$/;
 
 /**

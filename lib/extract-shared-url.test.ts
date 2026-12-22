@@ -152,4 +152,13 @@ describe("extractSharedUrl", () => {
       "https://en.wikipedia.org/wiki/Next.js_(framework)",
     );
   });
+
+  it("stops a shared text URL at angle brackets", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "<https://example.com/story>—recommended",
+      }),
+      "https://example.com/story",
+    );
+  });
 });
