@@ -2,28 +2,69 @@ import { AppNav } from "@/components/AppNav";
 import { createClient } from "@/utils/supabase/server";
 import { ArticleListItem } from "@/components/ArticleListItem";
 import { SaveArticleForm } from "@/components/SaveArticleForm";
+import { TagFilterBar } from "@/components/TagFilterBar";
+import {
+  articleTags,
+  normalizeTagParam,
+  queuePathWithTag,
+  uniqueSortedTags,
+} from "@/lib/tags";
 import type { QueueArticle } from "@/types/database";
 import Link from "next/link";
 import React from "react";
 
-const getQueue = async (userId: string): Promise<QueueArticle[]> => {
+const getQueue = async (
+  userId: string,
+  tag: string | null,
+): Promise<QueueArticle[]> => {
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let request = supabase
     .from("articles")
-    .select("id, url, title, site_name, reading_time_minutes, reading_progress, created_at")
+    .select(
+      "id, url, title, site_name, reading_time_minutes, reading_progress, created_at, tags",
+    )
     .eq("user_id", userId)
     .eq("status", "unread")
     .order("created_at", { ascending: false });
+
+  if (tag) {
+    request = request.contains("tags", [tag]);
+  }
+
+  const { data, error } = await request;
 
   if (error) {
     throw new Error(error.message);
   }
 
-  return data ?? [];
+  return (data ?? []).map((article) => ({
+    ...article,
+    tags: articleTags(article.tags),
+  }));
 };
 
-export default async function Index() {
+const getQueueTags = async (userId: string): Promise<string[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("articles")
+    .select("tags")
+    .eq("user_id", userId)
+    .eq("status", "unread");
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return uniqueSortedTags((data ?? []).map((row) => articleTags(row.tags)));
+};
+
+export default async function Index({
+  searchParams,
+}: {
+  searchParams: Promise<{ tag?: string | string[] }>;
+}) {
+  const tag = normalizeTagParam((await searchParams).tag);
   const supabase = await createClient();
   const {
     data: { user },
@@ -43,17 +84,38 @@ export default async function Index() {
     );
   }
 
-  const articles = await getQueue(user.id);
+  const [articles, tags] = await Promise.all([
+    getQueue(user.id, tag),
+    getQueueTags(user.id),
+  ]);
 
   return (
     <div className="flex w-full flex-1 flex-col items-center">
       <AppNav />
       <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start px-4">
         <SaveArticleForm />
-        {articles.length === 0 ? (
+        <TagFilterBar
+          tags={tags}
+          activeTag={tag}
+          allHref="/"
+          hrefForTag={(value) => queuePathWithTag(value)}
+        />
+        {articles.length === 0 && !tag ? (
           <p className="mt-10 font-serif text-lg text-muted">
             Your queue is empty. Paste a link above to save your first article.
           </p>
+        ) : articles.length === 0 ? (
+          <div className="mt-10 flex flex-col gap-3">
+            <p className="font-serif text-lg text-muted">
+              No unread articles tagged #{tag}.
+            </p>
+            <Link
+              href="/"
+              className="self-start text-sm text-accent underline-offset-4 hover:underline"
+            >
+              Clear filter
+            </Link>
+          </div>
         ) : (
           <div className="mt-8 divide-y divide-rule">
             {articles.map((article) => (

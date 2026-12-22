@@ -28,6 +28,7 @@ export type Database = {
           reading_time_minutes: number | null
           site_name: string | null
           status: string
+          tags: string[]
           title: string
           url: string
           user_id: string
@@ -47,6 +48,7 @@ export type Database = {
           reading_time_minutes?: number | null
           site_name?: string | null
           status?: string
+          tags?: string[]
           title: string
           url: string
           user_id: string
@@ -65,6 +67,7 @@ export type Database = {
           reading_time_minutes?: number | null
           site_name?: string | null
           status?: string
+          tags?: string[]
           title?: string
           url?: string
           user_id?: string

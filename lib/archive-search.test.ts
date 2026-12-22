@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  archivePathWithFilters,
   archivePathWithQuery,
   filterArchiveEntries,
+  markdownExportPath,
   normalizeArchiveQuery,
   type ArchiveSearchEntry,
 } from "./archive-search";
@@ -42,6 +44,27 @@ describe("archivePathWithQuery", () => {
   it("omits q when the query is empty and encodes a real query", () => {
     assert.equal(archivePathWithQuery("  "), "/archive");
     assert.equal(archivePathWithQuery("calm reading"), "/archive?q=calm+reading");
+  });
+});
+
+describe("archivePathWithFilters", () => {
+  it("preserves search when combining q and tag", () => {
+    assert.equal(archivePathWithFilters(""), "/archive");
+    assert.equal(
+      archivePathWithFilters("calm reading", "design"),
+      "/archive?q=calm+reading&tag=design",
+    );
+    assert.equal(archivePathWithFilters("", "design"), "/archive?tag=design");
+  });
+});
+
+describe("markdownExportPath", () => {
+  it("forwards active archive filters to the export route", () => {
+    assert.equal(markdownExportPath(""), "/api/export/markdown");
+    assert.equal(
+      markdownExportPath("notes", "design"),
+      "/api/export/markdown?q=notes&tag=design",
+    );
   });
 });
 

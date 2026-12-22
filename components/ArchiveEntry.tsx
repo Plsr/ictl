@@ -1,14 +1,26 @@
 import { ArchiveActions } from "@/components/ArchiveActions";
 import { ArchiveNoteEditor } from "@/components/ArchiveNoteEditor";
+import { TagEditor } from "@/components/TagEditor";
+import { TagLinks } from "@/components/TagLinks";
+import { archivePathWithFilters } from "@/lib/archive-search";
 import { hostnameWithoutWww } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
+import { articleTags } from "@/lib/tags";
 import type { ArchiveArticle } from "@/types/database";
 import { format } from "date-fns";
 import Link from "next/link";
 
-export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
+export function ArchiveEntry({
+  article,
+  query,
+}: {
+  article: ArchiveArticle;
+  query: string;
+}) {
   const originalUrl = safeHttpUrl(article.url);
   const site = siteLabel(article.site_name, article.url);
+  const tags = articleTags(article.tags);
+  const hrefForTag = (tag: string) => archivePathWithFilters(query, tag);
   const dateLabel = article.read_at
     ? `Read ${format(new Date(article.read_at), "d MMM yyyy")}`
     : `Saved ${format(new Date(article.created_at), "d MMM yyyy")}`;
@@ -36,11 +48,25 @@ export function ArchiveEntry({ article }: { article: ArchiveArticle }) {
             </a>
           </>
         ) : null}
+        {tags.length > 0 ? (
+          <>
+            {" · "}
+            <TagLinks tags={tags} hrefForTag={hrefForTag} />
+          </>
+        ) : null}
       </p>
       <ArchiveNoteEditor
         key={`${article.id}:${article.notes ?? ""}`}
         articleId={article.id}
         notes={article.notes}
+      />
+      <TagEditor
+        key={`${article.id}:${tags.join(",")}`}
+        articleId={article.id}
+        tags={tags}
+        destination="archive"
+        archiveQuery={query}
+        compact
       />
       {article.highlights.length > 0 ? (
         <ul className="mt-4 flex flex-col gap-3">

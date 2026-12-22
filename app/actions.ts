@@ -18,6 +18,7 @@ import {
   fetchSafeArticleHtml,
   parseAndNormalizeHttpUrl,
 } from "@/lib/url-security";
+import { TAGS_MAX_COUNT, normalizeTags } from "@/lib/tags";
 import type { QueueArticle } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
 
@@ -46,6 +47,11 @@ const toggleStatusSchema = z.object({
 const updateNotesSchema = z.object({
   articleId: z.uuid(),
   notes: z.string().max(10_000).nullable().optional(),
+});
+
+const updateTagsSchema = z.object({
+  articleId: z.uuid(),
+  tags: z.union([z.string().max(2_000), z.array(z.string().max(64)).max(40)]),
 });
 
 const highlightNoteSchema = z.object({
@@ -134,7 +140,7 @@ export async function saveArticle(rawUrl: unknown): Promise<SaveArticleResult> {
       reading_time_minutes: extracted.readingTimeMinutes,
       status: "unread",
     })
-    .select("id, url, title, site_name, reading_time_minutes, reading_progress, created_at")
+    .select("id, url, title, site_name, reading_time_minutes, reading_progress, created_at, tags")
     .single();
 
   if (error) {
@@ -275,6 +281,41 @@ export async function updateArticleNotes(input: unknown): Promise<ActionResult> 
 
   if (error || !data || data.length === 0) {
     return { ok: false, error: "Could not save that note." };
+  }
+
+  revalidateArticle(parsed.data.articleId);
+  return { ok: true };
+}
+
+export async function updateArticleTags(input: unknown): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  if (!user) {
+    return { ok: false, error: "Sign in to edit tags." };
+  }
+
+  const parsed = updateTagsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid tags." };
+  }
+
+  const tags = normalizeTags(parsed.data.tags);
+  if (tags.length > TAGS_MAX_COUNT) {
+    return { ok: false, error: "Use at most 20 tags." };
+  }
+
+  const { data, error } = await supabase
+    .from("articles")
+    .update({ tags })
+    .eq("id", parsed.data.articleId)
+    .eq("user_id", user.id)
+    .select("id");
+
+  if (error) {
+    return { ok: false, error: "Could not save those tags." };
+  }
+
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Article not found." };
   }
 
   revalidateArticle(parsed.data.articleId);

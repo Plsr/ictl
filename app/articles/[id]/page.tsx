@@ -1,16 +1,20 @@
 import { ArticleBody } from "@/components/ArticleBody";
 import { ArticleNotes } from "@/components/ArticleNotes";
 import AuthButton from "@/components/AuthButton";
+import { CopyMarkdownButton } from "@/components/CopyMarkdownButton";
 import { HighlightsList } from "@/components/HighlightsList";
 import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
 import { ReaderRail } from "@/components/ReaderRail";
 import { ReadingProgress } from "@/components/ReadingProgress";
+import { TagEditor } from "@/components/TagEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Wordmark } from "@/components/Wordmark";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
+import { formatArticleMarkdown } from "@/lib/markdown-export";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { articleTags } from "@/lib/tags";
 import type { ArticleStatus, ReaderHighlight } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
 import { format } from "date-fns";
@@ -43,14 +47,14 @@ export default async function ArticlePage({
     supabase
       .from("articles")
       .select(
-        "id, url, title, author, site_name, content_html, reading_time_minutes, reading_progress, status, notes, created_at",
+        "id, url, title, author, site_name, content_html, reading_time_minutes, reading_progress, status, notes, tags, created_at, read_at",
       )
       .eq("id", id)
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
       .from("highlights")
-      .select("id, quote, note, start_offset, end_offset, prefix, suffix")
+      .select("id, quote, note, start_offset, end_offset, prefix, suffix, created_at")
       .eq("article_id", id)
       .eq("user_id", user.id)
       .order("start_offset", { ascending: true })
@@ -71,6 +75,28 @@ export default async function ArticlePage({
   const originalUrl = safeHttpUrl(article.url);
   const status: ArticleStatus = article.status === "archived" ? "archived" : "unread";
   const author = article.author?.trim() || null;
+  const tags = articleTags(article.tags);
+  const markdown = formatArticleMarkdown(
+    {
+      title: article.title,
+      url: article.url,
+      author: article.author,
+      site_name: article.site_name,
+      notes: article.notes,
+      tags,
+      created_at: article.created_at,
+      read_at: article.read_at,
+    },
+    [...(highlightsResult.data ?? [])]
+      .sort((left, right) => {
+        const byTime = left.created_at.localeCompare(right.created_at);
+        return byTime !== 0 ? byTime : left.start_offset - right.start_offset;
+      })
+      .map((highlight) => ({
+        quote: highlight.quote,
+        note: highlight.note,
+      })),
+  );
 
   return (
     <div className="w-full flex-1">
@@ -166,6 +192,21 @@ export default async function ArticlePage({
               />
             </section>
 
+            <section aria-labelledby="tags-heading" className="mt-10">
+              <h2 id="tags-heading" className="font-serif text-xl font-medium tracking-tight">
+                Tags
+              </h2>
+              <p className="mt-1 mb-4 text-sm text-muted">
+                Quiet labels for finding this later.
+              </p>
+              <TagEditor
+                key={`${article.id}:${tags.join(",")}`}
+                articleId={article.id}
+                tags={tags}
+                destination={status === "archived" ? "archive" : "queue"}
+              />
+            </section>
+
             <section aria-labelledby="highlights-heading" className="mt-10">
               <h2 id="highlights-heading" className="mb-4 font-serif text-xl font-medium tracking-tight">
                 Highlights
@@ -176,6 +217,16 @@ export default async function ArticlePage({
                 canHighlight={readableHtml !== null}
               />
             </section>
+
+            <p className="mt-10 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+              <a
+                href={`/api/articles/${article.id}/export`}
+                className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Export .md
+              </a>
+              <CopyMarkdownButton markdown={markdown} />
+            </p>
           </div>
         </div>
       </div>
