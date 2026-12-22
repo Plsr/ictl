@@ -85,7 +85,7 @@ export default async function Index({
           <p className="font-serif text-lg text-muted">
             Sign in to save articles and see your queue.
           </p>
-          <SaveFromBrowserLink />
+          <SaveFromBrowserLink className="text-sm text-muted" />
         </div>
       </div>
     );
@@ -101,6 +101,7 @@ export default async function Index({
       <AppNav />
       <div className="mt-10 mb-16 flex w-full max-w-2xl flex-col justify-start px-4">
         <SaveArticleForm clearTagFilterOnSave={Boolean(tag)} />
+        <SaveFromBrowserLink className="mt-3 text-sm text-muted" />
         <TagFilterBar
           tags={tags}
           activeTag={tag}
@@ -132,15 +133,14 @@ export default async function Index({
             ))}
           </div>
         )}
-        <SaveFromBrowserLink />
       </div>
     </div>
   );
 }
 
-function SaveFromBrowserLink() {
+function SaveFromBrowserLink({ className }: { className: string }) {
   return (
-    <p className="mt-16 text-sm text-muted">
+    <p className={className}>
       <Link
         href="/save"
         className="underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60"

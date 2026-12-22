@@ -251,6 +251,22 @@
   background: color-mix(in srgb, var(--highlight) 78%, var(--accent));
 }
 
+[data-theme="evening"] .article-prose :not(mark, code, pre, img, a)[style*="background" i],
+[data-theme="evening"] .article-prose :not(mark, code, pre, img, a)[bgcolor] {
+  background: var(--surface) !important;
+  background-color: var(--surface) !important;
+  color: var(--ink) !important;
+}
+
+[data-theme="evening"] .article-prose :not(mark, code, pre, img, a)[style*="color" i] {
+  color: var(--ink) !important;
+}
+
+[data-theme="evening"] .article-prose mark[data-highlight-id] {
+  background: var(--highlight);
+  color: inherit;
+}
+
 .article-prose ::selection {
   background: var(--selection);
   color: var(--ink);
