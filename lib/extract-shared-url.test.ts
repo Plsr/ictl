@@ -121,4 +121,11 @@ describe("extractSharedUrl", () => {
       "https://example.com/post",
     );
   });
+
+  it("strips stray punctuation from a lone URL in text", () => {
+    assert.equal(
+      extractSharedUrl({ text: "https://example.com/story)." }),
+      "https://example.com/story",
+    );
+  });
 });

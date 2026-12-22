@@ -12,12 +12,7 @@ export function extractSharedUrl({
   url?: string | null;
   text?: string | null;
 }): string | null {
-  return (
-    completeHttpUrl(url) ??
-    completeHttpUrl(text) ??
-    scannedHttpUrl(url) ??
-    scannedHttpUrl(text)
-  );
+  return completeHttpUrl(url) ?? scannedHttpUrl(url) ?? scannedHttpUrl(text);
 }
 
 /** A complete `url` value is kept as-is, including trailing punctuation. */
