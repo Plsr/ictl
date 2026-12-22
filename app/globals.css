@@ -31,6 +31,10 @@
   }
 }
 
+.reader-main :is(a, button, input, textarea, select, summary, [tabindex]) {
+  scroll-margin-top: 5rem;
+}
+
 .reader-serif {
   font-family:
     Iowan Old Style, "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;

@@ -43,7 +43,7 @@ export function ReaderActions({
           type="button"
           onClick={changeStatus}
           disabled={isPending || confirmingDelete}
-          className="min-h-11 scroll-mt-20 rounded-md px-2 py-1.5 text-teal-500 hover:bg-btn-background disabled:opacity-60"
+          className="min-h-11 rounded-md px-2 py-1.5 text-teal-500 hover:bg-btn-background disabled:opacity-60"
         >
           {isPending && !confirmingDelete
             ? "Saving…"
@@ -58,7 +58,7 @@ export function ReaderActions({
               type="button"
               onClick={removeArticle}
               disabled={isPending}
-              className="min-h-11 scroll-mt-20 rounded-md px-2 py-1.5 text-rose-600 hover:bg-btn-background disabled:opacity-60"
+              className="min-h-11 rounded-md px-2 py-1.5 text-rose-600 hover:bg-btn-background disabled:opacity-60"
             >
               {isPending ? "Deleting…" : "Delete"}
             </button>
@@ -66,7 +66,7 @@ export function ReaderActions({
               type="button"
               onClick={() => setConfirmingDelete(false)}
               disabled={isPending}
-              className="min-h-11 scroll-mt-20 rounded-md px-2 py-1.5 hover:bg-btn-background disabled:opacity-60"
+              className="min-h-11 rounded-md px-2 py-1.5 hover:bg-btn-background disabled:opacity-60"
             >
               Cancel
             </button>
@@ -76,7 +76,7 @@ export function ReaderActions({
             type="button"
             onClick={() => setConfirmingDelete(true)}
             disabled={isPending}
-            className="min-h-11 scroll-mt-20 rounded-md px-2 py-1.5 hover:bg-btn-background disabled:opacity-60"
+            className="min-h-11 rounded-md px-2 py-1.5 hover:bg-btn-background disabled:opacity-60"
           >
             Delete
           </button>

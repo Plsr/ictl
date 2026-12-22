@@ -88,9 +88,9 @@ export default async function ArticlePage({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
+      <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
         <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[minmax(16rem,22rem)_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-12">
-          <header className="scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+          <header className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
             <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl xl:text-3xl">
               {article.title}
             </h1>
@@ -109,7 +109,7 @@ export default async function ArticlePage({
                   href={originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 scroll-mt-20 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
                 >
                   Original
                 </a>
@@ -117,7 +117,7 @@ export default async function ArticlePage({
                   href={originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block max-w-full scroll-mt-20 px-2 text-sm break-all text-slate-500 underline-offset-2 hover:underline"
+                  className="block max-w-full px-2 text-sm break-all text-slate-500 underline-offset-2 hover:underline"
                 >
                   {originalUrl}
                 </a>
