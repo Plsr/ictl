@@ -123,18 +123,15 @@ describe("shouldResumeProgress", () => {
     assert.equal(shouldResumeProgress(42, false), true);
     assert.equal(shouldResumeProgress(5, false), true);
     assert.equal(shouldResumeProgress(97, false), true);
-    assert.equal(shouldResumeProgress(42, false, 49), true);
   });
 
-  it("does not resume at the edges, with a hash, away from the top, or for invalid values", () => {
+  it("does not resume at the edges, with a hash, or for invalid values", () => {
     assert.equal(shouldResumeProgress(4, false), false);
     assert.equal(shouldResumeProgress(98, false), false);
     assert.equal(shouldResumeProgress(0, false), false);
     assert.equal(shouldResumeProgress(100, false), false);
     assert.equal(shouldResumeProgress(42, true), false);
-    assert.equal(shouldResumeProgress(42, false, 50), false);
     assert.equal(shouldResumeProgress(Number.NaN, false), false);
-    assert.equal(shouldResumeProgress(42, false, Number.NaN), false);
   });
 });
 

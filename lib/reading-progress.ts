@@ -1,7 +1,6 @@
 export const READING_PROGRESS_SAVE_DELTA = 2;
 export const READING_PROGRESS_RESUME_MIN = 5;
 export const READING_PROGRESS_RESUME_MAX = 98;
-export const READING_PROGRESS_RESUME_TOP_PX = 50;
 
 export type ReadingProgressMetrics = {
   scrollY: number;
@@ -63,15 +62,12 @@ export function scrollYForProgress(
 export function shouldResumeProgress(
   progress: number,
   hasHash: boolean,
-  scrollY = 0,
 ): boolean {
   return (
     !hasHash &&
     Number.isFinite(progress) &&
-    Number.isFinite(scrollY) &&
     progress >= READING_PROGRESS_RESUME_MIN &&
-    progress < READING_PROGRESS_RESUME_MAX &&
-    scrollY < READING_PROGRESS_RESUME_TOP_PX
+    progress < READING_PROGRESS_RESUME_MAX
   );
 }
 
