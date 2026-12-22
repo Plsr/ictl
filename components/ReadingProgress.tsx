@@ -251,7 +251,7 @@ export function ReadingProgress({
         />
       </div>
       {resumedAt !== null ? (
-        <p className="mb-6 text-[11px] tracking-[0.08em] uppercase text-muted">
+        <p className="sticky top-20 z-20 mb-6 bg-background py-2 text-[11px] tracking-[0.08em] uppercase text-muted">
           <button
             type="button"
             onClick={() => setResumedAt(null)}
