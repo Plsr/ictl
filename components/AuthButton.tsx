@@ -23,7 +23,7 @@ export default async function AuthButton({
 
   return user ? (
     <div className="flex items-center gap-3 min-w-0">
-      <span className={compact ? "hidden truncate sm:inline" : "truncate"}>
+      <span className={compact ? "hidden max-w-[14rem] truncate sm:inline-block" : "truncate"}>
         Hey, {user.email}!
       </span>
       <form action={signOut} className="shrink-0">
