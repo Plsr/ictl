@@ -89,12 +89,12 @@ export default async function ArticlePage({
       </div>
 
       <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
-        <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[minmax(16rem,22rem)_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-12">
-          <header className="scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
-            <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl xl:text-3xl">
+        <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-10">
+          <header className="min-w-0">
+            <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
               {article.title}
             </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
+            <p className="mt-3 text-sm leading-6 break-words text-slate-500 xl:mt-2 xl:text-xs xl:leading-5">
               {metaLine({
                 author,
                 site: siteLabel(article.site_name, article.url),
@@ -104,12 +104,12 @@ export default async function ArticlePage({
               })}
             </p>
             {originalUrl ? (
-              <div className="mt-3 flex flex-col items-start gap-1">
+              <div className="mt-3 flex flex-col items-start gap-1 xl:mt-2">
                 <a
                   href={originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
+                  className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
                 >
                   Original
                 </a>
@@ -117,13 +117,21 @@ export default async function ArticlePage({
                   href={originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block max-w-full px-2 text-sm break-all text-slate-500 underline-offset-2 hover:underline"
+                  className="block max-w-full text-sm break-words text-slate-500 underline-offset-2 hover:underline xl:hidden"
                 >
-                  {originalUrl}
+                  {withWrapOpportunities(originalUrl)}
+                </a>
+                <a
+                  href={originalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden max-w-full text-xs leading-5 break-words text-slate-500 underline-offset-2 hover:underline xl:block"
+                >
+                  {withWrapOpportunities(hostnameWithoutWww(originalUrl))}
                 </a>
               </div>
             ) : null}
-            <div className="mt-4">
+            <div className="mt-4 xl:mt-3">
               <ReaderActions articleId={article.id} status={status} />
             </div>
           </header>
@@ -197,6 +205,15 @@ function readableArticleHtml(contentHtml: string | null): string | null {
   }
   const sanitized = sanitizeArticleHtml(contentHtml);
   return sanitized.length > 0 ? sanitized : null;
+}
+
+function withWrapOpportunities(value: string) {
+  return value.split(/([./?&=_-])/).map((part, index) => (
+    <span key={`${index}-${part}`}>
+      {part}
+      {/[./?&=_-]/.test(part) ? <wbr /> : null}
+    </span>
+  ));
 }
 
 function siteLabel(siteName: string | null, url: string): string {
