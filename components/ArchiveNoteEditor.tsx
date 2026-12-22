@@ -29,8 +29,8 @@ export function ArchiveNoteEditor({
 
   if (saved !== prevNotesProp) {
     setPrevNotesProp(saved);
+    setCommitted(saved);
     if (!editing) {
-      setCommitted(saved);
       setDraft(saved);
     }
   }
