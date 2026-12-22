@@ -142,6 +142,7 @@ export default async function ArticlePage({
 
           <div className="flex w-full max-w-[65ch] flex-col">
             <ReadingProgress
+              key={article.id}
               articleId={article.id}
               initialProgress={article.reading_progress}
             />

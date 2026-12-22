@@ -43,6 +43,8 @@ export function ReadingProgress({
   initialProgress: number;
 }) {
   const savedProgress = Number.isFinite(initialProgress) ? initialProgress : 0;
+  const savedProgressRef = useRef(savedProgress);
+  const [sessionArticleId, setSessionArticleId] = useState(articleId);
   const [progress, setProgress] = useState(savedProgress);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
   const queueRef = useRef<ProgressSaveQueue>(createProgressSaveQueue(savedProgress));
@@ -50,14 +52,19 @@ export function ReadingProgress({
   const userScrolledRef = useRef(false);
   const programmaticRef = useRef(false);
   const restoredRef = useRef(false);
-  const restoreSettledRef = useRef(false);
   const cueShownRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sendGenerationRef = useRef(0);
 
+  if (sessionArticleId !== articleId) {
+    setSessionArticleId(articleId);
+    setProgress(savedProgress);
+    setResumedAt(null);
+  }
+
   useEffect(() => {
-    queueRef.current = createProgressSaveQueue(savedProgress);
+    savedProgressRef.current = savedProgress;
   }, [savedProgress]);
 
   useEffect(() => {
@@ -73,11 +80,12 @@ export function ReadingProgress({
   }, [resumedAt]);
 
   useEffect(() => {
+    const savedProgress = savedProgressRef.current;
+    queueRef.current = createProgressSaveQueue(savedProgress);
     userIntentRef.current = false;
     userScrolledRef.current = false;
     programmaticRef.current = false;
     restoredRef.current = false;
-    restoreSettledRef.current = false;
     cueShownRef.current = false;
 
     const articlePath = `/api/articles/${articleId}/progress`;
@@ -239,7 +247,6 @@ export function ReadingProgress({
       const hasHash = Boolean(window.location.hash);
       if (!shouldResumeProgress(savedProgress, hasHash)) {
         restoredRef.current = true;
-        restoreSettledRef.current = true;
         setProgress(readProgress());
         return true;
       }
@@ -264,7 +271,6 @@ export function ReadingProgress({
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           programmaticRef.current = false;
-          restoreSettledRef.current = true;
         });
       });
       return true;
@@ -287,7 +293,6 @@ export function ReadingProgress({
         return;
       }
       restoredRef.current = true;
-      restoreSettledRef.current = true;
     };
     frame = requestAnimationFrame(attemptRestore);
 
@@ -342,9 +347,6 @@ export function ReadingProgress({
         setProgress(readProgress());
         return;
       }
-      if (!userIntentRef.current && restoreSettledRef.current) {
-        markUserIntent();
-      }
       if (!userIntentRef.current) {
         if (restoredRef.current) {
           setProgress(readProgress());
@@ -393,7 +395,7 @@ export function ReadingProgress({
       abortRef.current = null;
       flush(true);
     };
-  }, [articleId, savedProgress]);
+  }, [articleId]);
 
   const jumpToTop = () => {
     userIntentRef.current = true;
