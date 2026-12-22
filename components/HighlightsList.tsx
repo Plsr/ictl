@@ -78,7 +78,7 @@ export function HighlightsList({
   return (
     <div className="flex flex-col gap-4">
       {highlights.length === 0 ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted">
           {canHighlight
             ? "No highlights yet. Select a passage to save one."
             : "No highlights yet."}
@@ -91,9 +91,9 @@ export function HighlightsList({
             return (
               <li
                 key={highlight.id}
-                className="border-l-2 border-foreground/20 pl-3"
+                className="border-l-2 border-accent pl-3"
               >
-                <blockquote className="reader-serif text-base leading-relaxed break-words whitespace-pre-wrap">
+                <blockquote className="font-serif text-base leading-relaxed break-words whitespace-pre-wrap">
                   {highlight.quote}
                 </blockquote>
                 {editing ? (
@@ -142,14 +142,14 @@ export function HighlightsList({
                 ) : (
                   <>
                     {highlight.note ? (
-                      <p className="mt-1 text-sm text-slate-500">{highlight.note}</p>
+                      <p className="mt-1 text-sm text-muted">{highlight.note}</p>
                     ) : null}
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => startEdit(highlight)}
                         disabled={isPending}
-                        className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-btn-background disabled:opacity-60"
+                        className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface disabled:opacity-60"
                       >
                         Edit note
                       </button>
@@ -157,7 +157,7 @@ export function HighlightsList({
                         type="button"
                         onClick={() => remove(highlight.id)}
                         disabled={isPending}
-                        className="rounded-md px-2 py-1 text-sm text-rose-600 hover:bg-btn-background disabled:opacity-60"
+                        className="rounded-md px-2 py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
                       >
                         Delete
                       </button>
@@ -170,7 +170,7 @@ export function HighlightsList({
         </ul>
       )}
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}

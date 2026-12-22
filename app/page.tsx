@@ -33,7 +33,7 @@ export default async function Index() {
       <div className="flex-1 w-full flex flex-col items-center">
         <AppNav />
         <div className="mt-6 mb-12 flex flex-col gap-y-8 justify-start w-full max-w-3xl px-4">
-          <p className="text-slate-500">Sign in to save articles and see your queue.</p>
+          <p className="text-muted">Sign in to save articles and see your queue.</p>
         </div>
       </div>
     );
@@ -47,7 +47,7 @@ export default async function Index() {
       <div className="mt-6 mb-12 flex flex-col gap-y-8 justify-start w-full max-w-3xl px-4">
         <SaveArticleForm />
         {articles.length === 0 ? (
-          <p className="text-slate-500">
+          <p className="text-muted">
             Your queue is empty. Paste a link above to save your first article.
           </p>
         ) : (

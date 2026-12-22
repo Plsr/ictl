@@ -52,10 +52,10 @@ export const SaveArticleForm = () => {
         </button>
       </div>
       {pending ? (
-        <p className="text-sm text-slate-500">Fetching and extracting the article…</p>
+        <p className="text-sm text-muted">Fetching and extracting the article…</p>
       ) : null}
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}

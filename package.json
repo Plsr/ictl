@@ -14,7 +14,6 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.1",
     "date-fns": "4.4.0",
-    "geist": "1.10.0",
     "linkedom": "0.18.15",
     "next": "16.5.3",
     "react": "19.3.1",

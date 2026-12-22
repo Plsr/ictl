@@ -43,7 +43,7 @@ export function ReaderActions({
           type="button"
           onClick={changeStatus}
           disabled={isPending || confirmingDelete}
-          className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-teal-500 hover:bg-btn-background disabled:opacity-60"
+          className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-accent hover:bg-surface disabled:opacity-60"
         >
           {isPending && !confirmingDelete
             ? "Saving…"
@@ -53,7 +53,7 @@ export function ReaderActions({
         </button>
         {confirmingDelete ? (
           <>
-            <span className="-ml-2 flex min-h-11 items-center px-2 py-1.5 text-sm text-slate-500 xl:text-xs">
+            <span className="-ml-2 flex min-h-11 items-center px-2 py-1.5 text-sm text-muted xl:text-xs">
               Delete this article?
             </span>
             <button
@@ -68,7 +68,7 @@ export function ReaderActions({
               type="button"
               onClick={removeArticle}
               disabled={isPending}
-              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-rose-600 hover:bg-btn-background disabled:opacity-60"
+              className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-accent hover:bg-surface disabled:opacity-60"
             >
               {isPending ? "Deleting…" : "Delete"}
             </button>
@@ -85,7 +85,7 @@ export function ReaderActions({
         )}
       </div>
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}

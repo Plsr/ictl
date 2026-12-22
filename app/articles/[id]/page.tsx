@@ -5,6 +5,7 @@ import { HighlightsList } from "@/components/HighlightsList";
 import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
 import { ReaderRail } from "@/components/ReaderRail";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { safeNextPath } from "@/lib/safe-next-path";
@@ -72,7 +73,7 @@ export default async function ArticlePage({
 
   return (
     <div className="w-full flex-1">
-      <div className="sticky top-0 z-30 border-b border-foreground/10 bg-background/95 backdrop-blur">
+      <div className="sticky top-0 z-30 border-b border-rule bg-background/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex shrink-0 items-center gap-3">
             <Link
@@ -83,7 +84,8 @@ export default async function ArticlePage({
             </Link>
             <NavLinks />
           </div>
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <ThemeToggle />
             <AuthButton compact />
           </div>
         </div>
@@ -93,10 +95,10 @@ export default async function ArticlePage({
         <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-10">
           <ReaderRail>
             <header className="min-w-0">
-              <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
+              <h1 className="font-serif text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-4xl xl:text-lg xl:leading-snug">
                 {article.title}
               </h1>
-              <p className="mt-3 text-sm leading-6 break-words text-slate-500 xl:mt-2 xl:text-xs xl:leading-5">
+              <p className="mt-3 text-sm leading-6 break-words text-muted xl:mt-2 xl:text-xs xl:leading-5">
                 {metaLine({
                   author,
                   site: siteLabel(article.site_name, article.url),
@@ -111,7 +113,7 @@ export default async function ArticlePage({
                     href={originalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-btn-background hover:underline"
+                    className="-ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm underline-offset-2 hover:bg-surface hover:underline"
                   >
                     Original
                   </a>
@@ -119,7 +121,7 @@ export default async function ArticlePage({
                     href={originalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block max-w-full text-sm break-words text-slate-500 underline-offset-2 hover:underline xl:hidden"
+                    className="block max-w-full text-sm break-words text-muted underline-offset-2 hover:underline xl:hidden"
                   >
                     {withWrapOpportunities(originalUrl)}
                   </a>
@@ -127,7 +129,7 @@ export default async function ArticlePage({
                     href={originalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hidden max-w-full text-xs leading-5 break-words text-slate-500 underline-offset-2 hover:underline xl:block"
+                    className="hidden max-w-full text-xs leading-5 break-words text-muted underline-offset-2 hover:underline xl:block"
                   >
                     {withWrapOpportunities(hostnameWithoutWww(originalUrl))}
                   </a>
@@ -146,11 +148,11 @@ export default async function ArticlePage({
               <Fallback originalUrl={originalUrl} />
             )}
 
-            <section aria-labelledby="notes-heading" className="mt-14 border-t border-foreground/10 pt-8">
+            <section aria-labelledby="notes-heading" className="mt-14 border-t border-rule pt-8">
               <h2 id="notes-heading" className="text-lg font-semibold tracking-tight">
                 Notes & Summary
               </h2>
-              <p className="mt-1 mb-4 text-sm text-slate-500">
+              <p className="mt-1 mb-4 text-sm text-muted">
                 A short takeaway you can find later.
               </p>
               <ArticleNotes
@@ -179,11 +181,11 @@ export default async function ArticlePage({
 
 function Fallback({ originalUrl }: { originalUrl: string | null }) {
   return (
-    <div className="rounded-lg border border-foreground/15 bg-foreground/[0.03] px-5 py-6">
+    <div className="rounded-lg border border-rule bg-surface px-5 py-6">
       <p className="text-lg leading-relaxed">
         A readable version of this page could not be extracted.
       </p>
-      <p className="mt-2 text-sm leading-6 text-slate-500">
+      <p className="mt-2 text-sm leading-6 text-muted">
         Notes, archive, and delete still work. The original article is one click away.
       </p>
       {originalUrl ? (
@@ -196,7 +198,7 @@ function Fallback({ originalUrl }: { originalUrl: string | null }) {
           Open original article
         </a>
       ) : (
-        <p className="mt-5 text-sm text-slate-500">The original link is unavailable.</p>
+        <p className="mt-5 text-sm text-muted">The original link is unavailable.</p>
       )}
     </div>
   );

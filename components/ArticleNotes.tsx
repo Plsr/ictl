@@ -61,7 +61,7 @@ export function ArticleNotes({
           {isPending ? "Saving…" : "Save notes"}
         </button>
         {error ? (
-          <p className="text-sm text-rose-600" role="alert">
+          <p className="text-sm text-accent" role="alert">
             {error}
           </p>
         ) : null}

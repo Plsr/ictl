@@ -30,7 +30,7 @@ export const ArticleListItem = ({ article }: Props) => {
 
   return (
     <div className="py-4">
-      <p className="text-slate-500">
+      <p className="text-muted">
         {format(new Date(article.created_at), "do MMM, yyyy")}
         {readingTime ? ` · ${readingTime}` : ""}
         {` · ${sourceLabel(article)}`}

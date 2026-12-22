@@ -393,7 +393,7 @@ export function ArticleBody({
           The effect still applies those marks after paint. */}
       <div
         ref={containerRef}
-        className="article-prose reader-serif"
+        className="article-prose font-serif"
         onClick={onClick}
         suppressHydrationWarning
         dangerouslySetInnerHTML={markup}
@@ -401,7 +401,7 @@ export function ArticleBody({
       {activePopover && (activePopover.mode === "create" || editing) ? (
         <div
           ref={popoverRef}
-          className="fixed z-40 max-h-[70vh] overflow-y-auto rounded-lg border border-foreground/15 bg-background p-3 shadow-lg"
+          className="fixed z-40 max-h-[70vh] overflow-y-auto rounded-lg border border-rule bg-surface p-3 shadow-lg"
           style={{
             top: activePopover.top,
             left: activePopover.left,
@@ -461,7 +461,7 @@ function HighlightPopover({
         onSubmit(note);
       }}
     >
-      <blockquote className="reader-serif max-h-24 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">
+      <blockquote className="font-serif max-h-24 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">
         {quote}
       </blockquote>
       <label className="sr-only" htmlFor={inputId}>
@@ -483,7 +483,7 @@ function HighlightPopover({
             type="button"
             onClick={onDelete}
             disabled={isPending}
-            className="mr-auto rounded-md px-2 py-1.5 text-sm text-rose-600 disabled:opacity-60"
+            className="mr-auto rounded-md px-2 py-1.5 text-sm text-accent disabled:opacity-60"
           >
             Delete highlight
           </button>
@@ -505,7 +505,7 @@ function HighlightPopover({
         </button>
       </div>
       {error ? (
-        <p className="text-sm text-rose-600" role="alert">
+        <p className="text-sm text-accent" role="alert">
           {error}
         </p>
       ) : null}
