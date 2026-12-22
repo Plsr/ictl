@@ -128,4 +128,28 @@ describe("extractSharedUrl", () => {
       "https://example.com/story",
     );
   });
+
+  it("keeps apostrophes inside shared text URLs", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "https://en.wikipedia.org/wiki/Don't_Look_Up",
+      }),
+      "https://en.wikipedia.org/wiki/Don't_Look_Up",
+    );
+    assert.equal(
+      extractSharedUrl({
+        text: "Read https://en.wikipedia.org/wiki/Don't_Look_Up!",
+      }),
+      "https://en.wikipedia.org/wiki/Don't_Look_Up",
+    );
+  });
+
+  it("extracts a parenthesized Wikipedia URL from prose", () => {
+    assert.equal(
+      extractSharedUrl({
+        text: "See (https://en.wikipedia.org/wiki/Next.js_(framework)).",
+      }),
+      "https://en.wikipedia.org/wiki/Next.js_(framework)",
+    );
+  });
 });

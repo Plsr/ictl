@@ -1,5 +1,5 @@
-const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
+const HTTP_URL_PATTERN = /https?:\/\/\S+/gi;
+const TRAILING_PUNCTUATION = /[.,;:!?'"`>}]+$/;
 
 /**
  * First valid http(s) URL from a Web Share Target or bookmarklet payload.
