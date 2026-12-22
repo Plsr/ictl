@@ -322,10 +322,12 @@ export function ReadingProgress({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!SCROLL_KEYS.has(event.key) || isEditableTarget(event.target)) {
+      if (isEditableTarget(event.target)) {
         return;
       }
-      markUserIntent();
+      if (SCROLL_KEYS.has(event.key) || event.key === "Tab") {
+        markUserIntent();
+      }
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -336,6 +338,8 @@ export function ReadingProgress({
           event.clientY,
           document.documentElement.clientWidth,
           document.documentElement.clientHeight,
+          window.innerWidth,
+          window.innerHeight,
         )
       ) {
         markUserIntent();

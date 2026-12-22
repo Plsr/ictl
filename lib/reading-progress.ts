@@ -78,18 +78,39 @@ export function formatProgressMeta(progress: number): string | null {
   return `${Math.round(progress)}% READ`;
 }
 
+export const SCROLLBAR_OVERLAY_GUTTER_PX = 16;
+
 export function isScrollbarPointer(
   clientX: number,
   clientY: number,
   clientWidth: number,
   clientHeight: number,
+  viewportWidth: number = clientWidth,
+  viewportHeight: number = clientHeight,
 ): boolean {
   if (
-    ![clientX, clientY, clientWidth, clientHeight].every(Number.isFinite)
+    ![
+      clientX,
+      clientY,
+      clientWidth,
+      clientHeight,
+      viewportWidth,
+      viewportHeight,
+    ].every(Number.isFinite)
   ) {
     return false;
   }
-  return clientX >= clientWidth || clientY >= clientHeight;
+  if (clientX >= clientWidth || clientY >= clientHeight) {
+    return true;
+  }
+
+  const overlayVertical =
+    viewportWidth <= clientWidth &&
+    clientX >= viewportWidth - SCROLLBAR_OVERLAY_GUTTER_PX;
+  const overlayHorizontal =
+    viewportHeight <= clientHeight &&
+    clientY >= viewportHeight - SCROLLBAR_OVERLAY_GUTTER_PX;
+  return overlayVertical || overlayHorizontal;
 }
 
 export function shouldSaveReadingProgress(

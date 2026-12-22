@@ -157,6 +157,17 @@ describe("isScrollbarPointer", () => {
     assert.equal(isScrollbarPointer(640, 400, 1280, 800), false);
     assert.equal(isScrollbarPointer(Number.NaN, 40, 1280, 800), false);
   });
+
+  it("detects overlay scrollbars that sit inside the layout viewport", () => {
+    assert.equal(isScrollbarPointer(1272, 40, 1280, 800, 1280, 800), true);
+    assert.equal(isScrollbarPointer(40, 792, 1280, 800, 1280, 800), true);
+    assert.equal(isScrollbarPointer(1200, 400, 1280, 800, 1280, 800), false);
+  });
+
+  it("does not treat content clicks as classic scrollbar hits", () => {
+    assert.equal(isScrollbarPointer(1260, 40, 1264, 800, 1280, 800), false);
+    assert.equal(isScrollbarPointer(1264, 40, 1264, 800, 1280, 800), true);
+  });
 });
 
 describe("shouldSaveReadingProgress", () => {
