@@ -9,7 +9,7 @@ import {
   validateAuthFields,
   type AuthFormState,
 } from "@/lib/auth-feedback";
-import { safeNextPath } from "@/lib/safe-next-path";
+import { sanitizeNextPath } from "@/lib/safe-next-path";
 import { createClient } from "@/utils/supabase/server";
 import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
@@ -23,7 +23,7 @@ export async function authenticate(
   const email = readFormString(formData.get("email")).trim();
   const password = readFormString(formData.get("password"));
   const destination =
-    safeNextPath(readFormString(formData.get("next")) || null) ?? "/";
+    sanitizeNextPath(readFormString(formData.get("next")) || null) ?? "/";
 
   const validationError = validateAuthFields(email, password, intent);
   if (validationError) {

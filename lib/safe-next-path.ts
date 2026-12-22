@@ -5,6 +5,12 @@ const BASE = "https://ictl.invalid";
  * Rejects absolute URLs, protocol-relative paths, and backslash tricks.
  * Query strings may contain `://` (for example `/archive?q=https://example.com`).
  */
+export function sanitizeNextPath(
+  value: string | null | undefined,
+): string | null {
+  return safeNextPath(value);
+}
+
 export function safeNextPath(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
     return null;

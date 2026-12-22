@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif, Newsreader } from "next/font/google";
 import { ThemeScript } from "@/components/ThemeScript";
 import "./globals.css";
@@ -34,6 +34,16 @@ export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
   title: "ictl",
   description: "I'll check that later",
+  applicationName: "ictl",
+  appleWebApp: {
+    capable: true,
+    title: "ictl",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#F7F3EB",
 };
 
 export default function RootLayout({

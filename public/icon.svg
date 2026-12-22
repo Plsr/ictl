@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ictl">
+  <rect width="512" height="512" fill="#F7F3EB"/>
+  <text
+    x="256"
+    y="318"
+    text-anchor="middle"
+    font-family="Instrument Serif, Georgia, 'Times New Roman', serif"
+    font-style="italic"
+    font-size="220"
+    fill="#231F1B"
+  >i<tspan fill="#8C342B">.</tspan></text>
+</svg>
