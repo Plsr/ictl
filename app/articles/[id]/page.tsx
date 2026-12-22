@@ -78,7 +78,7 @@ export default async function ArticlePage({
           <div className="flex shrink-0 items-center gap-3">
             <Link
               href="/"
-              className="shrink-0 text-sm font-semibold tracking-tight"
+              className="shrink-0 font-display text-lg tracking-tight"
             >
               ictl
             </Link>

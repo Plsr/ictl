@@ -56,7 +56,7 @@ export function ArticleNotes({
         <button
           type="submit"
           disabled={isPending || unchanged}
-          className="rounded-md bg-btn-background px-3 py-1.5 text-sm font-medium hover:bg-btn-background-hover disabled:opacity-60"
+          className="rounded-md bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-btn-background-hover disabled:bg-surface disabled:text-muted"
         >
           {isPending ? "Saving…" : "Save notes"}
         </button>

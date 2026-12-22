@@ -18,11 +18,11 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="inline-flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm text-muted hover:bg-surface hover:text-foreground"
-      aria-label="Toggle Light or Evening theme"
+      className="inline-flex min-h-11 items-center bg-transparent px-2 py-1.5 text-sm text-muted hover:bg-surface hover:text-foreground"
+      aria-label="Toggle Paper or Evening theme"
     >
-      <span className="dark:hidden">Evening</span>
-      <span className="hidden dark:inline">Light</span>
+      <span className="dark:hidden">Paper</span>
+      <span className="hidden dark:inline">Evening</span>
     </button>
   );
 }

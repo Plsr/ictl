@@ -78,7 +78,7 @@ export function ReaderActions({
             type="button"
             onClick={() => setConfirmingDelete(true)}
             disabled={isPending}
-            className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left hover:bg-btn-background disabled:opacity-60"
+            className="-ml-2 min-h-11 rounded-md px-2 py-1.5 text-left text-muted hover:bg-surface hover:text-accent disabled:opacity-60"
           >
             Delete
           </button>

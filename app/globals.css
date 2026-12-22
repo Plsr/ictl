@@ -12,9 +12,9 @@
   --color-highlight: var(--highlight);
   --color-btn-background: var(--surface);
   --color-btn-background-hover: color-mix(in srgb, var(--surface) 82%, var(--ink));
-  --font-serif: "Newsreader", "Newsreader Fallback", "Iowan Old Style", Palatino, Georgia, serif;
-  --font-display: "Instrument Serif", "Instrument Serif Fallback", "Iowan Old Style", Palatino, Georgia, serif;
-  --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, Cambria, serif;
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -71,7 +71,7 @@
   width: 100%;
   max-width: 100%;
   color: var(--ink);
-  font-family: "Newsreader", "Newsreader Fallback", "Iowan Old Style", Palatino, Georgia, serif;
+  font-family: var(--font-serif);
   font-size: 19px;
   line-height: 1.65;
   overflow-wrap: break-word;
@@ -202,7 +202,7 @@
 
 .article-prose figcaption {
   margin-top: 0.5em;
-  font-family: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.82rem;
   font-style: normal;
   line-height: 1.45;

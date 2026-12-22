@@ -157,7 +157,7 @@ export function HighlightsList({
                         type="button"
                         onClick={() => remove(highlight.id)}
                         disabled={isPending}
-                        className="rounded-md px-2 py-1 text-sm text-accent hover:bg-surface disabled:opacity-60"
+                        className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface hover:text-accent disabled:opacity-60"
                       >
                         Delete
                       </button>

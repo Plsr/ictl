@@ -5,7 +5,7 @@ import "./globals.css";
 
 const geist = Geist({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-geist",
   display: "swap",
 });
 
@@ -14,7 +14,7 @@ const newsreader = Newsreader({
   weight: "variable",
   style: ["normal", "italic"],
   axes: ["opsz"],
-  variable: "--font-serif",
+  variable: "--font-newsreader",
   display: "swap",
 });
 
@@ -22,7 +22,7 @@ const instrumentSerif = Instrument_Serif({
   weight: "400",
   style: ["normal", "italic"],
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-instrument-serif",
   display: "swap",
 });
 
