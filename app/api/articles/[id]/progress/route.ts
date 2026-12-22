@@ -3,6 +3,7 @@ import {
   parseProgressJson,
 } from "@/lib/progress-request";
 import { createClient } from "@/utils/supabase/server";
+import { revalidatePath } from "next/cache";
 
 export async function POST(
   request: Request,
@@ -53,6 +54,9 @@ export async function POST(
   if (!data) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
+
+  revalidatePath("/");
+  revalidatePath(`/articles/${articleId}`);
 
   return Response.json({ ok: true, reading_progress: progress });
 }

@@ -7,11 +7,30 @@ import {
   shouldSaveReadingProgress,
   type ReadingProgressMetrics,
 } from "@/lib/reading-progress";
+import {
+  abortProgressSave,
+  beginProgressSave,
+  createProgressSaveQueue,
+  finishProgressSave,
+  queueProgressSave,
+  type ProgressSaveQueue,
+} from "@/lib/reading-progress-save";
 import { useEffect, useRef, useState } from "react";
 
 const PROSE_SELECTOR = ".article-prose";
 const SAVE_DEBOUNCE_MS = 1750;
 const RESTORE_ATTEMPTS = 30;
+const CUE_DISMISS_MS = 6000;
+const SCROLL_KEYS = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "PageDown",
+  "PageUp",
+  "Home",
+  "End",
+  " ",
+  "Spacebar",
+]);
 
 export function ReadingProgress({
   articleId,
@@ -23,13 +42,31 @@ export function ReadingProgress({
   const savedProgress = Number.isFinite(initialProgress) ? initialProgress : 0;
   const [progress, setProgress] = useState(savedProgress);
   const [resumedAt, setResumedAt] = useState<number | null>(null);
-  const lastSavedRef = useRef(savedProgress);
-  const pendingRef = useRef<number | null>(null);
+  const queueRef = useRef<ProgressSaveQueue>(createProgressSaveQueue(savedProgress));
+  const userIntentRef = useRef(false);
   const userScrolledRef = useRef(false);
   const programmaticRef = useRef(false);
   const restoredRef = useRef(false);
   const cueShownRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const sendGenerationRef = useRef(0);
+
+  useEffect(() => {
+    queueRef.current = createProgressSaveQueue(savedProgress);
+  }, [savedProgress]);
+
+  useEffect(() => {
+    if (resumedAt === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setResumedAt(null);
+    }, CUE_DISMISS_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [resumedAt]);
 
   useEffect(() => {
     const articlePath = `/api/articles/${articleId}/progress`;
@@ -56,43 +93,108 @@ export function ReadingProgress({
       return metrics ? computeReadingProgress(metrics) : savedProgress;
     };
 
-    const persist = (next: number, keepalive: boolean) => {
-      pendingRef.current = null;
-      lastSavedRef.current = next;
-      void fetch(articlePath, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ progress: next }),
-        keepalive,
-      });
-    };
-
-    const flush = (keepalive: boolean) => {
+    const clearDebounce = () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
-      const pending = pendingRef.current;
-      if (pending === null) {
+    };
+
+    const send = async (next: number, keepalive: boolean) => {
+      const generation = ++sendGenerationRef.current;
+      abortRef.current?.abort();
+      const controller = keepalive ? null : new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const response = await fetch(articlePath, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ progress: next }),
+          keepalive,
+          signal: controller?.signal,
+        });
+        if (generation !== sendGenerationRef.current) {
+          return;
+        }
+        queueRef.current = finishProgressSave(
+          queueRef.current,
+          next,
+          response.ok,
+        );
+      } catch (error) {
+        if (generation !== sendGenerationRef.current) {
+          return;
+        }
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        queueRef.current = finishProgressSave(queueRef.current, next, false);
+      } finally {
+        if (generation !== sendGenerationRef.current) {
+          return;
+        }
+        abortRef.current = null;
+        const started = beginProgressSave(queueRef.current);
+        queueRef.current = started.queue;
+        if (started.value !== null) {
+          void send(started.value, false);
+        }
+      }
+    };
+
+    const persist = (next: number, keepalive: boolean) => {
+      queueRef.current = queueProgressSave(queueRef.current, next);
+      if (keepalive) {
+        abortRef.current?.abort();
+        queueRef.current = abortProgressSave(queueRef.current);
+        queueRef.current = queueProgressSave(queueRef.current, next);
+        const started = beginProgressSave(queueRef.current);
+        queueRef.current = started.queue;
+        if (started.value !== null) {
+          void send(started.value, true);
+        }
         return;
       }
-      persist(pending, keepalive);
+      if (queueRef.current.inFlight !== null) {
+        return;
+      }
+      const started = beginProgressSave(queueRef.current);
+      queueRef.current = started.queue;
+      if (started.value !== null) {
+        void send(started.value, false);
+      }
+    };
+
+    const flush = (keepalive: boolean) => {
+      clearDebounce();
+      const pending = queueRef.current.pending;
+      if (
+        pending === null &&
+        queueRef.current.inFlight === null
+      ) {
+        return;
+      }
+      const next = pending ?? queueRef.current.inFlight;
+      if (next === null) {
+        return;
+      }
+      persist(next, keepalive);
     };
 
     const scheduleSave = (next: number) => {
       if (!userScrolledRef.current) {
         return;
       }
-      if (!shouldSaveReadingProgress(lastSavedRef.current, next)) {
+      queueRef.current = queueProgressSave(queueRef.current, next);
+      if (!shouldSaveReadingProgress(queueRef.current.lastSaved, next)) {
+        clearDebounce();
         return;
       }
-      pendingRef.current = next;
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
+      clearDebounce();
       debounceRef.current = setTimeout(() => {
         debounceRef.current = null;
-        const pending = pendingRef.current;
+        const pending = queueRef.current.pending;
         if (pending === null) {
           return;
         }
@@ -107,7 +209,7 @@ export function ReadingProgress({
     };
 
     const restoreIfNeeded = () => {
-      if (restoredRef.current || userScrolledRef.current) {
+      if (restoredRef.current || userIntentRef.current) {
         restoredRef.current = true;
         return true;
       }
@@ -168,7 +270,7 @@ export function ReadingProgress({
       prose instanceof HTMLElement
         ? new ResizeObserver(() => {
             if (
-              !userScrolledRef.current &&
+              !userIntentRef.current &&
               shouldResumeProgress(savedProgress, Boolean(window.location.hash))
             ) {
               restoredRef.current = false;
@@ -184,18 +286,32 @@ export function ReadingProgress({
       resizeObserver.observe(prose);
     }
 
+    const markUserIntent = () => {
+      userIntentRef.current = true;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) {
+        markUserIntent();
+      }
+    };
+
     const onScroll = () => {
       if (programmaticRef.current) {
         setProgress(readProgress());
         return;
       }
-      if (!restoredRef.current) {
-        userScrolledRef.current = true;
-        restoredRef.current = true;
-        updateFromScroll();
+      if (!userIntentRef.current) {
+        if (restoredRef.current) {
+          setProgress(readProgress());
+        }
         return;
       }
+      if (!restoredRef.current) {
+        restoredRef.current = true;
+      }
       userScrolledRef.current = true;
+      setResumedAt(null);
       updateFromScroll();
     };
 
@@ -210,6 +326,10 @@ export function ReadingProgress({
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", markUserIntent, { passive: true });
+    window.addEventListener("touchstart", markUserIntent, { passive: true });
+    window.addEventListener("pointerdown", markUserIntent);
+    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
@@ -217,6 +337,10 @@ export function ReadingProgress({
       cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", markUserIntent);
+      window.removeEventListener("touchstart", markUserIntent);
+      window.removeEventListener("pointerdown", markUserIntent);
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       history.scrollRestoration = previousRestoration;
@@ -225,6 +349,7 @@ export function ReadingProgress({
   }, [articleId, savedProgress]);
 
   const jumpToTop = () => {
+    userIntentRef.current = true;
     userScrolledRef.current = true;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -251,23 +376,24 @@ export function ReadingProgress({
         />
       </div>
       {resumedAt !== null ? (
-        <p className="sticky top-20 z-20 mb-6 bg-background py-2 text-[11px] tracking-[0.08em] uppercase text-muted">
-          <button
-            type="button"
-            onClick={() => setResumedAt(null)}
-            className="underline-offset-2 hover:text-foreground hover:underline"
-          >
-            Resumed at {resumedAt}%
-          </button>
-          {" · "}
+        <div className="fixed right-6 bottom-5 z-40 flex items-center gap-2 border border-rule bg-surface/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-sm">
+          <span className="text-muted">Resumed at {resumedAt}%</span>
           <button
             type="button"
             onClick={jumpToTop}
-            className="underline-offset-2 hover:text-foreground hover:underline"
+            className="text-accent underline-offset-2 hover:underline"
           >
             Back to top
           </button>
-        </p>
+          <button
+            type="button"
+            onClick={() => setResumedAt(null)}
+            aria-label="Dismiss resumed cue"
+            className="text-muted underline-offset-2 hover:text-foreground hover:underline"
+          >
+            ×
+          </button>
+        </div>
       ) : null}
     </>
   );
