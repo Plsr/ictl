@@ -2,6 +2,7 @@
 
 import {
   computeReadingProgress,
+  isScrollbarPointer,
   scrollYForProgress,
   shouldResumeProgress,
   shouldSaveReadingProgress,
@@ -49,6 +50,7 @@ export function ReadingProgress({
   const userScrolledRef = useRef(false);
   const programmaticRef = useRef(false);
   const restoredRef = useRef(false);
+  const restoreSettledRef = useRef(false);
   const cueShownRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -71,6 +73,13 @@ export function ReadingProgress({
   }, [resumedAt]);
 
   useEffect(() => {
+    userIntentRef.current = false;
+    userScrolledRef.current = false;
+    programmaticRef.current = false;
+    restoredRef.current = false;
+    restoreSettledRef.current = false;
+    cueShownRef.current = false;
+
     const articlePath = `/api/articles/${articleId}/progress`;
 
     const readMetrics = (): ReadingProgressMetrics | null => {
@@ -230,6 +239,7 @@ export function ReadingProgress({
       const hasHash = Boolean(window.location.hash);
       if (!shouldResumeProgress(savedProgress, hasHash)) {
         restoredRef.current = true;
+        restoreSettledRef.current = true;
         setProgress(readProgress());
         return true;
       }
@@ -254,6 +264,7 @@ export function ReadingProgress({
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           programmaticRef.current = false;
+          restoreSettledRef.current = true;
         });
       });
       return true;
@@ -276,6 +287,7 @@ export function ReadingProgress({
         return;
       }
       restoredRef.current = true;
+      restoreSettledRef.current = true;
     };
     frame = requestAnimationFrame(attemptRestore);
 
@@ -311,10 +323,27 @@ export function ReadingProgress({
       markUserIntent();
     };
 
+    const onPointerDown = (event: PointerEvent) => {
+      if (
+        event.button === 1 ||
+        isScrollbarPointer(
+          event.clientX,
+          event.clientY,
+          document.documentElement.clientWidth,
+          document.documentElement.clientHeight,
+        )
+      ) {
+        markUserIntent();
+      }
+    };
+
     const onScroll = () => {
       if (programmaticRef.current) {
         setProgress(readProgress());
         return;
+      }
+      if (!userIntentRef.current && restoreSettledRef.current) {
+        markUserIntent();
       }
       if (!userIntentRef.current) {
         if (restoredRef.current) {
@@ -343,6 +372,7 @@ export function ReadingProgress({
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", markUserIntent, { passive: true });
     window.addEventListener("touchmove", markUserIntent, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -353,6 +383,7 @@ export function ReadingProgress({
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", markUserIntent);
       window.removeEventListener("touchmove", markUserIntent);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);

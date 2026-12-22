@@ -5,6 +5,7 @@ import {
   computeReadingProgress,
   formatProgressMeta,
   scrollYForProgress,
+  isScrollbarPointer,
   shouldResumeProgress,
   shouldSaveReadingProgress,
 } from "./reading-progress";
@@ -146,6 +147,15 @@ describe("formatProgressMeta", () => {
     assert.equal(formatProgressMeta(100), null);
     assert.equal(formatProgressMeta(-1), null);
     assert.equal(formatProgressMeta(Number.NaN), null);
+  });
+});
+
+describe("isScrollbarPointer", () => {
+  it("detects pointer positions on the viewport scrollbars", () => {
+    assert.equal(isScrollbarPointer(1280, 40, 1280, 800), true);
+    assert.equal(isScrollbarPointer(40, 800, 1280, 800), true);
+    assert.equal(isScrollbarPointer(640, 400, 1280, 800), false);
+    assert.equal(isScrollbarPointer(Number.NaN, 40, 1280, 800), false);
   });
 });
 

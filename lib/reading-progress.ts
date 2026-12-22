@@ -78,6 +78,20 @@ export function formatProgressMeta(progress: number): string | null {
   return `${Math.round(progress)}% READ`;
 }
 
+export function isScrollbarPointer(
+  clientX: number,
+  clientY: number,
+  clientWidth: number,
+  clientHeight: number,
+): boolean {
+  if (
+    ![clientX, clientY, clientWidth, clientHeight].every(Number.isFinite)
+  ) {
+    return false;
+  }
+  return clientX >= clientWidth || clientY >= clientHeight;
+}
+
 export function shouldSaveReadingProgress(
   previous: number,
   next: number,
