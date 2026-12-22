@@ -134,7 +134,7 @@ export async function saveArticle(rawUrl: unknown): Promise<SaveArticleResult> {
       reading_time_minutes: extracted.readingTimeMinutes,
       status: "unread",
     })
-    .select("id, url, title, site_name, reading_time_minutes, created_at")
+    .select("id, url, title, site_name, reading_time_minutes, reading_progress, created_at")
     .single();
 
   if (error) {

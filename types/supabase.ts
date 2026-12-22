@@ -21,8 +21,10 @@ export type Database = {
           created_at: string
           excerpt: string | null
           id: string
+          last_read_at: string | null
           notes: string | null
           read_at: string | null
+          reading_progress: number
           reading_time_minutes: number | null
           site_name: string | null
           status: string
@@ -38,8 +40,10 @@ export type Database = {
           created_at?: string
           excerpt?: string | null
           id?: string
+          last_read_at?: string | null
           notes?: string | null
           read_at?: string | null
+          reading_progress?: number
           reading_time_minutes?: number | null
           site_name?: string | null
           status?: string
@@ -54,8 +58,10 @@ export type Database = {
           created_at?: string
           excerpt?: string | null
           id?: string
+          last_read_at?: string | null
           notes?: string | null
           read_at?: string | null
+          reading_progress?: number
           reading_time_minutes?: number | null
           site_name?: string | null
           status?: string

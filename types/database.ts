@@ -16,6 +16,7 @@ export type QueueArticle = Pick<
   | "title"
   | "site_name"
   | "reading_time_minutes"
+  | "reading_progress"
   | "created_at"
 >;
 

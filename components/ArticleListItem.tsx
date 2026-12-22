@@ -1,3 +1,4 @@
+import { formatProgressMeta } from "@/lib/reading-progress";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import type { QueueArticle } from "@/types/database";
 import { format } from "date-fns";
@@ -30,6 +31,7 @@ export const ArticleListItem = ({ article }: Props) => {
   const meta = [
     sourceLabel(article),
     readingTime,
+    formatProgressMeta(article.reading_progress),
     format(new Date(article.created_at), "d MMM yyyy"),
   ]
     .filter((part): part is string => Boolean(part))
