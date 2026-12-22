@@ -2,7 +2,7 @@
 
 import { updateArticleNotes } from "@/app/actions";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerAction } from "./useServerAction";
 
 const NOTES_MAX = 10_000;
@@ -10,9 +10,13 @@ const NOTES_MAX = 10_000;
 export function ArchiveNoteEditor({
   articleId,
   notes,
+  beside,
+  below,
 }: {
   articleId: string;
   notes: string | null;
+  beside?: ReactNode;
+  below?: ReactNode;
 }) {
   const router = useRouter();
   const { isPending, error, setError, run } = useServerAction();
@@ -62,17 +66,21 @@ export function ArchiveNoteEditor({
             {committed}
           </p>
         ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            setDraft(committed);
-            setError(null);
-            setEditing(true);
-          }}
-          className="self-start text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {committed ? "Edit note" : "Add note"}
-        </button>
+        <div className="flex flex-wrap items-baseline gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(committed);
+              setError(null);
+              setEditing(true);
+            }}
+            className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {committed ? "Edit note" : "Add note"}
+          </button>
+          {beside}
+        </div>
+        {below}
       </div>
     );
   }

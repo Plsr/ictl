@@ -218,7 +218,7 @@ export default async function ArticlePage({
               />
             </section>
 
-            <p className="mt-10 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+            <p className="mt-10 flex flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-rule pt-4">
               <a
                 href={`/api/articles/${article.id}/export`}
                 className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"

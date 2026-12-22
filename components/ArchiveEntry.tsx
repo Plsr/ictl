@@ -1,6 +1,5 @@
 import { ArchiveActions } from "@/components/ArchiveActions";
-import { ArchiveNoteEditor } from "@/components/ArchiveNoteEditor";
-import { TagEditor } from "@/components/TagEditor";
+import { ArchiveEditors } from "@/components/ArchiveEditors";
 import { TagLinks } from "@/components/TagLinks";
 import { archivePathWithFilters } from "@/lib/archive-search";
 import { hostnameWithoutWww } from "@/lib/extract-article";
@@ -55,18 +54,12 @@ export function ArchiveEntry({
           </>
         ) : null}
       </p>
-      <ArchiveNoteEditor
-        key={`${article.id}:${article.notes ?? ""}`}
+      <ArchiveEditors
+        key={`${article.id}:${article.notes ?? ""}:${tags.join(",")}`}
         articleId={article.id}
         notes={article.notes}
-      />
-      <TagEditor
-        key={`${article.id}:${tags.join(",")}`}
-        articleId={article.id}
         tags={tags}
-        destination="archive"
         archiveQuery={query}
-        compact
       />
       {article.highlights.length > 0 ? (
         <ul className="mt-4 flex flex-col gap-3">
