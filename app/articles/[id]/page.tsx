@@ -90,7 +90,7 @@ export default async function ArticlePage({
 
       <div className="reader-main mx-auto w-full max-w-[65ch] px-4 pt-8 pb-24 xl:max-w-6xl">
         <div className="grid w-full grid-cols-1 gap-10 xl:grid-cols-[minmax(16rem,22rem)_minmax(0,65ch)] xl:items-start xl:justify-center xl:gap-12">
-          <header className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+          <header className="scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
             <h1 className="reader-serif text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl xl:text-3xl">
               {article.title}
             </h1>
