@@ -53,6 +53,9 @@ export function ReaderActions({
         </button>
         {confirmingDelete ? (
           <>
+            <span className="-ml-2 flex min-h-11 items-center px-2 py-1.5 text-sm text-slate-500 xl:text-xs">
+              Delete this article?
+            </span>
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
@@ -61,9 +64,6 @@ export function ReaderActions({
             >
               Cancel
             </button>
-            <span className="text-sm text-slate-500 xl:text-xs xl:leading-5">
-              Delete this article?
-            </span>
             <button
               type="button"
               onClick={removeArticle}
