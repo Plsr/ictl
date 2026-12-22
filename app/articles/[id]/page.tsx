@@ -5,6 +5,7 @@ import { HighlightsList } from "@/components/HighlightsList";
 import { NavLinks } from "@/components/NavLinks";
 import { ReaderActions } from "@/components/ReaderActions";
 import { ReaderRail } from "@/components/ReaderRail";
+import { ReadingProgress } from "@/components/ReadingProgress";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Wordmark } from "@/components/Wordmark";
 import { hostnameWithoutWww, sanitizeArticleHtml } from "@/lib/extract-article";
@@ -42,7 +43,7 @@ export default async function ArticlePage({
     supabase
       .from("articles")
       .select(
-        "id, url, title, author, site_name, content_html, reading_time_minutes, status, notes, created_at",
+        "id, url, title, author, site_name, content_html, reading_time_minutes, reading_progress, status, notes, created_at",
       )
       .eq("id", id)
       .eq("user_id", user.id)
@@ -140,6 +141,10 @@ export default async function ArticlePage({
           </ReaderRail>
 
           <div className="flex w-full max-w-[65ch] flex-col">
+            <ReadingProgress
+              articleId={article.id}
+              initialProgress={article.reading_progress}
+            />
             {readableHtml ? (
               <ArticleBody articleId={article.id} html={readableHtml} highlights={highlights} />
             ) : (

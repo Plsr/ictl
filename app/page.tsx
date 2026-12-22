@@ -11,7 +11,7 @@ const getQueue = async (userId: string): Promise<QueueArticle[]> => {
 
   const { data, error } = await supabase
     .from("articles")
-    .select("id, url, title, site_name, reading_time_minutes, created_at")
+    .select("id, url, title, site_name, reading_time_minutes, reading_progress, created_at")
     .eq("user_id", userId)
     .eq("status", "unread")
     .order("created_at", { ascending: false });
