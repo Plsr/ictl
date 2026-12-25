@@ -1,4 +1,9 @@
 import {
+  AUTH_LAST_CODE_COOKIE,
+  authLastCodeMatches,
+  serializeAuthLastCodeCookie,
+} from "@/lib/auth-callback";
+import {
   AUTH_NEXT_COOKIE,
   clearAuthNextCookie,
   loginOAuthErrorCode,
@@ -19,6 +24,7 @@ export async function GET(request: Request) {
   );
   const error = requestUrl.searchParams.get("error");
   const supabase = await createClient();
+  const secure = request.url.startsWith("https://");
 
   if (error) {
     return redirectAndClearNextCookie(
@@ -26,34 +32,28 @@ export async function GET(request: Request) {
         error: loginOAuthErrorCode(error) ?? "oauth_failed",
         nextPath,
       }),
-      requestUrl,
+      secure,
     );
   }
 
   const code = requestUrl.searchParams.get("code");
   if (!code) {
-    if (await hasSignedInUser(supabase)) {
-      return redirectAndClearNextCookie(
-        new URL(postAuthRedirectPath(nextPath), requestUrl.origin),
-        requestUrl,
-      );
-    }
-
     return redirectAndClearNextCookie(
       loginRedirectUrl(requestUrl.origin, {
         error: "oauth_failed",
         nextPath,
       }),
-      requestUrl,
+      secure,
     );
   }
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) {
-    if (await hasSignedInUser(supabase)) {
+    const lastCode = cookieStore.get(AUTH_LAST_CODE_COOKIE)?.value;
+    if (authLastCodeMatches(lastCode, code) && (await hasSignedInUser(supabase))) {
       return redirectAndClearNextCookie(
         new URL(postAuthRedirectPath(nextPath), requestUrl.origin),
-        requestUrl,
+        secure,
       );
     }
 
@@ -62,14 +62,19 @@ export async function GET(request: Request) {
         error: "oauth_failed",
         nextPath,
       }),
-      requestUrl,
+      secure,
     );
   }
 
-  return redirectAndClearNextCookie(
+  const response = redirectAndClearNextCookie(
     new URL(postAuthRedirectPath(nextPath), requestUrl.origin),
-    requestUrl,
+    secure,
   );
+  response.headers.append(
+    "Set-Cookie",
+    serializeAuthLastCodeCookie(code, { secure }),
+  );
+  return response;
 }
 
 async function hasSignedInUser(
@@ -82,11 +87,8 @@ async function hasSignedInUser(
   return !userError && Boolean(user);
 }
 
-function redirectAndClearNextCookie(url: string | URL, requestUrl: URL) {
+function redirectAndClearNextCookie(url: string | URL, secure: boolean) {
   const response = NextResponse.redirect(url);
-  response.headers.append(
-    "Set-Cookie",
-    clearAuthNextCookie({ secure: requestUrl.protocol === "https:" }),
-  );
+  response.headers.append("Set-Cookie", clearAuthNextCookie({ secure }));
   return response;
 }

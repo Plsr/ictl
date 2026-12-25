@@ -97,22 +97,29 @@ describe("auth next cookie", () => {
   });
 
   it("reads and sanitizes a stored next path", () => {
-    assert.equal(
-      readAuthNextCookie(encodeURIComponent("/articles/id")),
-      "/articles/id",
-    );
     assert.equal(readAuthNextCookie("/articles/id"), "/articles/id");
     assert.equal(readAuthNextCookie("https://evil.example"), null);
     assert.equal(readAuthNextCookie("//evil.example"), null);
     assert.equal(readAuthNextCookie(""), null);
   });
 
+  it("keeps percent-encoded query params after one cookie decode", () => {
+    const nextPath =
+      "/save?url=https%3A%2F%2Fexample.com%2F%3Fa%3D1%26b%3D2";
+    const encodedForDocumentCookie = encodeURIComponent(nextPath);
+    const decodedByNextCookies = decodeURIComponent(encodedForDocumentCookie);
+
+    assert.equal(decodedByNextCookies, nextPath);
+    assert.equal(readAuthNextCookie(decodedByNextCookies), nextPath);
+    assert.equal(
+      serializeAuthNextCookie(nextPath, { secure: false }),
+      `${AUTH_NEXT_COOKIE}=${encodedForDocumentCookie}; Path=/; Max-Age=${AUTH_NEXT_COOKIE_MAX_AGE}; SameSite=Lax`,
+    );
+  });
+
   it("prefers the cookie and falls back to a sanitized query next path", () => {
     assert.equal(
-      resolveAuthNextPath(
-        encodeURIComponent("/archive"),
-        "/save?url=https://example.com",
-      ),
+      resolveAuthNextPath("/archive", "/save?url=https://example.com"),
       "/archive",
     );
     assert.equal(

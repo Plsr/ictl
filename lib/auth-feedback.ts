@@ -111,11 +111,8 @@ export function readAuthNextCookie(
     return null;
   }
 
-  try {
-    return preservedNextPath(decodeURIComponent(value));
-  } catch {
-    return preservedNextPath(value);
-  }
+  // Next.js cookies().get() already URL-decodes the value once.
+  return preservedNextPath(value);
 }
 
 export function resolveAuthNextPath(
