@@ -4,9 +4,10 @@ import {
   loginOAuthErrorMessage,
   oauthCallbackUrl,
   OAUTH_FAILED_MESSAGE,
+  serializeAuthNextCookie,
 } from "@/lib/auth-feedback";
 import { createClient } from "@/utils/supabase/client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function LoginForm({
   nextPath,
@@ -18,27 +19,51 @@ export function LoginForm({
   const [pending, setPending] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [dismissedUrlError, setDismissedUrlError] = useState(false);
+  const inFlightRef = useRef(false);
   const urlError = dismissedUrlError ? null : loginOAuthErrorMessage(error);
   const message = clientError ?? urlError;
 
+  useEffect(() => {
+    const resetPendingState = () => {
+      inFlightRef.current = false;
+      setPending(false);
+    };
+
+    window.addEventListener("pageshow", resetPendingState);
+    return () => {
+      window.removeEventListener("pageshow", resetPendingState);
+    };
+  }, []);
+
   const continueWithGitHub = async () => {
+    if (inFlightRef.current) {
+      return;
+    }
+
+    inFlightRef.current = true;
     setClientError(null);
     setDismissedUrlError(true);
     setPending(true);
 
     try {
+      document.cookie = serializeAuthNextCookie(nextPath, {
+        secure: window.location.protocol === "https:",
+      });
+
       const supabase = createClient();
-      const redirectTo = oauthCallbackUrl(window.location.origin, nextPath);
+      const redirectTo = oauthCallbackUrl(window.location.origin);
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "github",
         options: { redirectTo },
       });
 
       if (oauthError) {
+        inFlightRef.current = false;
         setPending(false);
         setClientError(OAUTH_FAILED_MESSAGE);
       }
     } catch {
+      inFlightRef.current = false;
       setPending(false);
       setClientError(OAUTH_FAILED_MESSAGE);
     }

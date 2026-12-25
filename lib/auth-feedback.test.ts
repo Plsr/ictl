@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  AUTH_NEXT_COOKIE,
+  AUTH_NEXT_COOKIE_MAX_AGE,
+  clearAuthNextCookie,
   loginOAuthErrorCode,
   loginOAuthErrorMessage,
   loginRedirectUrl,
@@ -8,6 +11,10 @@ import {
   OAUTH_CANCELLED_MESSAGE,
   OAUTH_FAILED_MESSAGE,
   postAuthRedirectPath,
+  preservedAuthNextPath,
+  readAuthNextCookie,
+  resolveAuthNextPath,
+  serializeAuthNextCookie,
 } from "./auth-feedback";
 
 describe("loginOAuthErrorCode", () => {
@@ -49,37 +56,71 @@ describe("loginOAuthErrorMessage", () => {
 });
 
 describe("oauthCallbackUrl", () => {
-  it("builds a callback URL on the given origin", () => {
+  it("builds an exact callback URL with no query string", () => {
     assert.equal(
-      oauthCallbackUrl("http://localhost:3000", null),
+      oauthCallbackUrl("http://localhost:3000"),
       "http://localhost:3000/auth/callback",
+    );
+    assert.equal(
+      oauthCallbackUrl("https://ictl.vercel.app"),
+      "https://ictl.vercel.app/auth/callback",
+    );
+  });
+});
+
+describe("auth next cookie", () => {
+  it("serializes a sanitized next path for later callback use", () => {
+    assert.equal(
+      serializeAuthNextCookie("/archive?q=https://example.com", { secure: false }),
+      `${AUTH_NEXT_COOKIE}=${encodeURIComponent("/archive?q=https://example.com")}; Path=/; Max-Age=${AUTH_NEXT_COOKIE_MAX_AGE}; SameSite=Lax`,
+    );
+    assert.equal(
+      serializeAuthNextCookie("/save?url=https://example.com", { secure: true }),
+      `${AUTH_NEXT_COOKIE}=${encodeURIComponent("/save?url=https://example.com")}; Path=/; Max-Age=${AUTH_NEXT_COOKIE_MAX_AGE}; SameSite=Lax; Secure`,
     );
   });
 
-  it("attaches a sanitized next path when it is not the home page", () => {
+  it("clears the cookie when next is missing, home, or unsafe", () => {
+    const cleared =
+      `${AUTH_NEXT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+    assert.equal(serializeAuthNextCookie(null, { secure: false }), cleared);
+    assert.equal(serializeAuthNextCookie("/", { secure: false }), cleared);
     assert.equal(
-      oauthCallbackUrl("https://ictl.vercel.app", "/archive?q=https://example.com"),
-      "https://ictl.vercel.app/auth/callback?next=%2Farchive%3Fq%3Dhttps%3A%2F%2Fexample.com",
+      serializeAuthNextCookie("https://evil.example/phish", { secure: false }),
+      cleared,
     );
+    assert.equal(
+      serializeAuthNextCookie("//evil.example", { secure: false }),
+      cleared,
+    );
+    assert.equal(clearAuthNextCookie({ secure: true }), `${cleared}; Secure`);
   });
 
-  it("omits next when it is missing, home, or an open redirect", () => {
+  it("reads and sanitizes a stored next path", () => {
     assert.equal(
-      oauthCallbackUrl("http://localhost:3000", "/"),
-      "http://localhost:3000/auth/callback",
+      readAuthNextCookie(encodeURIComponent("/articles/id")),
+      "/articles/id",
+    );
+    assert.equal(readAuthNextCookie("/articles/id"), "/articles/id");
+    assert.equal(readAuthNextCookie("https://evil.example"), null);
+    assert.equal(readAuthNextCookie("//evil.example"), null);
+    assert.equal(readAuthNextCookie(""), null);
+  });
+
+  it("prefers the cookie and falls back to a sanitized query next path", () => {
+    assert.equal(
+      resolveAuthNextPath(
+        encodeURIComponent("/archive"),
+        "/save?url=https://example.com",
+      ),
+      "/archive",
     );
     assert.equal(
-      oauthCallbackUrl("http://localhost:3000", "https://evil.example/phish"),
-      "http://localhost:3000/auth/callback",
+      resolveAuthNextPath(null, "/save?url=https://example.com"),
+      "/save?url=https://example.com",
     );
-    assert.equal(
-      oauthCallbackUrl("http://localhost:3000", "//evil.example"),
-      "http://localhost:3000/auth/callback",
-    );
-    assert.equal(
-      oauthCallbackUrl("http://localhost:3000", "/\\evil.example"),
-      "http://localhost:3000/auth/callback",
-    );
+    assert.equal(resolveAuthNextPath("https://evil.example", "//evil.example"), null);
+    assert.equal(preservedAuthNextPath("/"), null);
   });
 });
 
