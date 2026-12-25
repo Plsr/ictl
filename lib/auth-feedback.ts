@@ -1,272 +1,151 @@
-export const MIN_PASSWORD_LENGTH = 6;
+import { safeNextPath, sanitizeNextPath } from "./safe-next-path";
 
-export type AuthIntent = "signin" | "signup";
+export const OAUTH_CANCELLED_MESSAGE =
+  "GitHub sign-in was cancelled. Try again whenever you're ready.";
 
-export type AuthFormState =
-  | { status: "idle"; attempt?: number }
-  | {
-      status: "error";
-      intent: AuthIntent;
-      message: string;
-      email: string;
-      password: string;
-      attempt: number;
-    }
-  | {
-      status: "success";
-      intent: "signup";
-      message: string;
-      email: string;
-      attempt: number;
-    };
+export const OAUTH_FAILED_MESSAGE =
+  "Couldn't complete GitHub sign-in. Please try again.";
 
-export const AUTH_FORM_IDLE: AuthFormState = { status: "idle", attempt: 0 };
+export const AUTH_NEXT_COOKIE = "ictl_auth_next";
+export const AUTH_NEXT_COOKIE_MAX_AGE = 600;
 
-export function nextAuthAttempt(prevState: AuthFormState): number {
-  return (prevState.attempt ?? 0) + 1;
+export type LoginOAuthError = "cancelled" | "oauth_failed";
+
+/**
+ * Map a login or callback error code to the two UI states.
+ * Empty values are not errors. `cancelled` and `access_denied` are cancellations;
+ * every other present code is treated as a failed OAuth attempt.
+ */
+export function loginOAuthErrorCode(
+  value: string | null | undefined,
+): LoginOAuthError | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const code = value.trim();
+  if (!code) {
+    return null;
+  }
+
+  if (code === "cancelled" || code === "access_denied") {
+    return "cancelled";
+  }
+
+  return "oauth_failed";
 }
 
-export type AuthErrorLike = {
-  message?: string | null;
-  status?: number | null;
-  code?: string | null;
-  name?: string | null;
-};
-
-export type SignUpUserLike = {
-  identities?: unknown[] | null;
-} | null;
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function parseAuthIntent(value: FormDataEntryValue | null): AuthIntent {
-  return value === "signup" ? "signup" : "signin";
-}
-
-export function readFormString(value: FormDataEntryValue | null): string {
-  return typeof value === "string" ? value : "";
-}
-
-export function isValidEmail(email: string): boolean {
-  return EMAIL_PATTERN.test(email);
-}
-
-export function validateAuthFields(
-  email: string,
-  password: string,
-  intent: AuthIntent,
+export function loginOAuthErrorMessage(
+  value: string | null | undefined,
 ): string | null {
-  const trimmedEmail = email.trim();
-
-  if (!trimmedEmail) {
-    return "Enter your email address.";
+  const code = loginOAuthErrorCode(value);
+  if (code === "cancelled") {
+    return OAUTH_CANCELLED_MESSAGE;
   }
-  if (!isValidEmail(trimmedEmail)) {
-    return "Enter a valid email address.";
+  if (code === "oauth_failed") {
+    return OAUTH_FAILED_MESSAGE;
   }
-  if (!password) {
-    return "Enter your password.";
-  }
-  if (intent === "signup" && password.length < MIN_PASSWORD_LENGTH) {
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
-  }
-
   return null;
 }
 
-export function mapAuthError(
-  error: AuthErrorLike | null | undefined,
-  intent: AuthIntent,
+export function oauthCallbackUrl(origin: string): string {
+  return new URL("/auth/callback", origin).toString();
+}
+
+export function loginRedirectUrl(
+  origin: string,
+  options: {
+    error?: LoginOAuthError | null;
+    nextPath?: string | null;
+  } = {},
 ): string {
-  if (!error) {
-    return unexpectedAuthMessage();
+  const url = new URL("/login", origin);
+  if (options.error) {
+    url.searchParams.set("error", options.error);
   }
-
-  const message = (error.message ?? "").toLowerCase();
-  const code = (error.code ?? "").toLowerCase();
-  const name = (error.name ?? "").toLowerCase();
-  const status = error.status ?? 0;
-
-  if (
-    status === 429 ||
-    code.includes("rate_limit") ||
-    message.includes("rate limit") ||
-    message.includes("too many requests") ||
-    message.includes("email rate limit")
-  ) {
-    if (
-      code.includes("email") ||
-      message.includes("email") ||
-      message.includes("sending")
-    ) {
-      return "Could not send the confirmation email. Wait a few minutes and try again.";
-    }
-    return "Too many attempts. Wait a moment and try again.";
+  const safeNext = preservedNextPath(options.nextPath);
+  if (safeNext) {
+    url.searchParams.set("next", safeNext);
   }
-
-  if (
-    code === "invalid_credentials" ||
-    message.includes("invalid login credentials") ||
-    message.includes("invalid credentials")
-  ) {
-    return "Email or password is incorrect.";
-  }
-
-  if (
-    code === "email_not_confirmed" ||
-    message.includes("email not confirmed")
-  ) {
-    return "Confirm your email before signing in. Check your inbox for the link.";
-  }
-
-  if (
-    code === "user_already_exists" ||
-    message.includes("already registered") ||
-    message.includes("already been registered") ||
-    message.includes("user already exists")
-  ) {
-    return "An account with this email already exists. Try signing in.";
-  }
-
-  if (
-    name === "authweakpassworderror" ||
-    code === "weak_password" ||
-    message.includes("password should be") ||
-    message.includes("password is known") ||
-    message.includes("weak password") ||
-    message.includes("password must")
-  ) {
-    return passwordRequirementMessage(error.message);
-  }
-
-  if (
-    message.includes("unable to validate email") ||
-    message.includes("invalid email") ||
-    code === "validation_failed"
-  ) {
-    return "Enter a valid email address.";
-  }
-
-  if (intent === "signup" && message.includes("signup is disabled")) {
-    return "New accounts cannot be created right now.";
-  }
-
-  return unexpectedAuthMessage();
+  return url.toString();
 }
 
-export function interpretSignUpResult({
-  email,
-  session,
-  user,
-}: {
-  email: string;
-  session: unknown;
-  user: SignUpUserLike;
-}):
-  | { kind: "session" }
-  | { kind: "confirm"; message: string }
-  | { kind: "existing"; message: string } {
-  if (session) {
-    return { kind: "session" };
-  }
-
-  if (isObfuscatedExistingUser(user)) {
-    return {
-      kind: "existing",
-      message: existingAccountGuidance(email),
-    };
-  }
-
-  return {
-    kind: "confirm",
-    message: signUpConfirmationMessage(email),
-  };
-}
-
-export function isObfuscatedExistingUser(user: SignUpUserLike): boolean {
-  return Boolean(user) && Array.isArray(user?.identities) && user.identities.length === 0;
-}
-
-export function signUpConfirmationMessage(email: string): string {
-  return `Check ${email} for a confirmation link to finish creating your account.`;
-}
-
-export function existingAccountGuidance(email: string): string {
-  return `This email may already have an account. Try signing in, or check ${email} if you still need to confirm it.`;
-}
-
-export function pendingSubmitLabel(intent: AuthIntent): string {
-  return intent === "signup" ? "Creating account…" : "Signing in…";
-}
-
-export function idleSubmitLabel(intent: AuthIntent): string {
-  return intent === "signup" ? "Create account →" : "Sign in →";
-}
-
-export function preservedLoginFields({
-  email,
-  password,
-  outcome,
-}: {
-  email: string;
-  password: string;
-  outcome: "error" | "success";
-}): { email: string; password: string } {
-  if (outcome === "success") {
-    return { email: email.trim(), password: "" };
-  }
-
-  return { email, password };
-}
-
-export function passwordAfterSignupSuccessEdit(
-  clearedPassword: string,
-  typedPassword: string,
+export function postAuthRedirectPath(
+  nextPath: string | null | undefined,
 ): string {
-  return typedPassword.length > 0 ? typedPassword : clearedPassword;
+  return safeNextPath(nextPath) ?? "/";
 }
 
-export type SignupSuccessUi = {
-  handledAttempt: number | null;
-  dismissedAttempt: number | null;
-  email: string;
-  password: string;
-};
+export function preservedAuthNextPath(
+  nextPath: string | null | undefined,
+): string | null {
+  return preservedNextPath(nextPath);
+}
 
-export function applySignupSuccess(
-  ui: SignupSuccessUi,
-  state: Extract<AuthFormState, { status: "success" }>,
-): SignupSuccessUi & { showBanner: boolean } {
-  if (ui.handledAttempt === state.attempt) {
-    return {
-      ...ui,
-      showBanner: ui.dismissedAttempt !== state.attempt,
-    };
+export function serializeAuthNextCookie(
+  nextPath: string | null | undefined,
+  options: { secure: boolean },
+): string {
+  const safeNext = preservedNextPath(nextPath);
+  if (!safeNext) {
+    return clearAuthNextCookie(options);
   }
 
-  const next = preservedLoginFields({
-    email: state.email,
-    password: ui.password,
-    outcome: "success",
+  return serializeCookie(AUTH_NEXT_COOKIE, encodeURIComponent(safeNext), {
+    maxAge: AUTH_NEXT_COOKIE_MAX_AGE,
+    secure: options.secure,
   });
-
-  return {
-    handledAttempt: state.attempt,
-    dismissedAttempt: null,
-    email: next.email,
-    password: next.password,
-    showBanner: true,
-  };
 }
 
-function passwordRequirementMessage(rawMessage: string | null | undefined): string {
-  const message = rawMessage?.trim();
-  if (message && /password/i.test(message) && message.length <= 160) {
-    return message.endsWith(".") ? message : `${message}.`;
+export function clearAuthNextCookie(options: { secure: boolean }): string {
+  return serializeCookie(AUTH_NEXT_COOKIE, "", {
+    maxAge: 0,
+    secure: options.secure,
+  });
+}
+
+export function readAuthNextCookie(
+  value: string | null | undefined,
+): string | null {
+  if (typeof value !== "string" || value.length === 0) {
+    return null;
   }
-  return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+
+  // Next.js cookies().get() already URL-decodes the value once.
+  return preservedNextPath(value);
 }
 
-function unexpectedAuthMessage(): string {
-  return "Something went wrong. Please try again.";
+export function resolveAuthNextPath(
+  cookieValue: string | null | undefined,
+  queryValue: string | null | undefined,
+): string | null {
+  return (
+    readAuthNextCookie(cookieValue) ??
+    preservedNextPath(sanitizeNextPath(queryValue) ?? queryValue)
+  );
+}
+
+function preservedNextPath(nextPath: string | null | undefined): string | null {
+  const safeNext = safeNextPath(nextPath);
+  if (!safeNext || safeNext === "/") {
+    return null;
+  }
+  return safeNext;
+}
+
+function serializeCookie(
+  name: string,
+  value: string,
+  options: { maxAge: number; secure: boolean },
+): string {
+  const parts = [
+    `${name}=${value}`,
+    "Path=/",
+    `Max-Age=${options.maxAge}`,
+    "SameSite=Lax",
+  ];
+  if (options.secure) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
 }

@@ -6,9 +6,9 @@ import { sanitizeNextPath } from "@/lib/safe-next-path";
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, error } = await searchParams;
   const nextPath = sanitizeNextPath(next);
 
   return (
@@ -16,14 +16,13 @@ export default async function Login({
       <div className="absolute top-5 right-5">
         <ThemeToggle />
       </div>
-      <div className="w-full max-w-md border border-rule bg-surface px-6 py-8 sm:px-8">
-        <div className="mb-8 flex flex-col gap-3">
-          <Wordmark />
-          <p className="font-serif text-lg leading-7 text-muted">
-            A calm place to save articles and read them later.
-          </p>
-        </div>
-        <LoginForm nextPath={nextPath} />
+      <div className="max-w-sm w-full border border-rule bg-surface px-7 py-9 sm:px-9">
+        <Wordmark />
+        <p className="mt-2 font-serif text-base text-muted">
+          A calm place to save articles and read them later.
+        </p>
+        <hr className="my-6 border-0 border-t border-rule" />
+        <LoginForm nextPath={nextPath} error={error} />
       </div>
     </div>
   );
