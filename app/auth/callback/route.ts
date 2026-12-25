@@ -1,17 +1,48 @@
+import {
+  loginOAuthErrorCode,
+  loginRedirectUrl,
+  postAuthRedirectPath,
+} from "@/lib/auth-feedback";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
-  // The `/auth/callback` route exchanges an auth code for the user's session.
   const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get("code");
+  const nextPath = safeNextPath(requestUrl.searchParams.get("next"));
+  const error = requestUrl.searchParams.get("error");
 
-  if (code) {
-    const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+  if (error) {
+    return NextResponse.redirect(
+      loginRedirectUrl(requestUrl.origin, {
+        error: loginOAuthErrorCode(error) ?? "oauth_failed",
+        nextPath,
+      }),
+    );
   }
 
-  const nextPath = safeNextPath(requestUrl.searchParams.get("next")) ?? "/";
-  return NextResponse.redirect(new URL(nextPath, requestUrl.origin));
+  const code = requestUrl.searchParams.get("code");
+  if (!code) {
+    return NextResponse.redirect(
+      loginRedirectUrl(requestUrl.origin, {
+        error: "oauth_failed",
+        nextPath,
+      }),
+    );
+  }
+
+  const supabase = await createClient();
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeError) {
+    return NextResponse.redirect(
+      loginRedirectUrl(requestUrl.origin, {
+        error: "oauth_failed",
+        nextPath,
+      }),
+    );
+  }
+
+  return NextResponse.redirect(
+    new URL(postAuthRedirectPath(nextPath), requestUrl.origin),
+  );
 }

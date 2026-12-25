@@ -30,7 +30,9 @@ You need Node.js and a Supabase project.
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
 
-2. Apply the SQL files in [`supabase/migrations/`](supabase/migrations/) to that project, in filename order. With the Supabase CLI linked to the project:
+2. Enable GitHub as an Auth provider in the Supabase project. Create a GitHub OAuth App whose callback URL is `https://<project-ref>.supabase.co/auth/v1/callback`, then paste the client ID and secret into Authentication → Providers → GitHub. Add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL to the Auth redirect allow list.
+
+3. Apply the SQL files in [`supabase/migrations/`](supabase/migrations/) to that project, in filename order. With the Supabase CLI linked to the project:
 
    ```bash
    npx supabase db push
@@ -38,14 +40,14 @@ You need Node.js and a Supabase project.
 
    You can also run each file in the Supabase SQL editor.
 
-3. Install dependencies and start the app:
+4. Install dependencies and start the app:
 
    ```bash
    npm install
    npm run dev
    ```
 
-4. Open [http://localhost:3000](http://localhost:3000).
+5. Open [http://localhost:3000](http://localhost:3000). Sign in with GitHub from `/login`.
 
 Useful checks:
 

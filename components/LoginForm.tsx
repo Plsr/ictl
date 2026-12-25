@@ -1,171 +1,90 @@
 "use client";
 
-import { authenticate } from "@/app/login/actions";
 import {
-  AUTH_FORM_IDLE,
-  applySignupSuccess,
-  idleSubmitLabel,
-  pendingSubmitLabel,
-  type AuthIntent,
+  loginOAuthErrorMessage,
+  oauthCallbackUrl,
+  OAUTH_FAILED_MESSAGE,
 } from "@/lib/auth-feedback";
-import { useActionState, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+import { useState } from "react";
 
-const fieldClass =
-  "w-full border-0 border-b border-rule bg-transparent px-0 py-2 text-base text-foreground outline-none placeholder:text-muted/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent/60";
+export function LoginForm({
+  nextPath,
+  error,
+}: {
+  nextPath: string | null;
+  error?: string | null;
+}) {
+  const [pending, setPending] = useState(false);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [dismissedUrlError, setDismissedUrlError] = useState(false);
+  const urlError = dismissedUrlError ? null : loginOAuthErrorMessage(error);
+  const message = clientError ?? urlError;
 
-export function LoginForm({ nextPath }: { nextPath: string | null }) {
-  const [intent, setIntent] = useState<AuthIntent>("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [handledAttempt, setHandledAttempt] = useState<number | null>(null);
-  const [dismissedAttempt, setDismissedAttempt] = useState<number | null>(null);
-  const [state, formAction, pending] = useActionState(authenticate, AUTH_FORM_IDLE);
-  const showingError = state.status === "error" && state.intent === intent;
-  let showingSuccess = false;
+  const continueWithGitHub = async () => {
+    setClientError(null);
+    setDismissedUrlError(true);
+    setPending(true);
 
-  if (state.status === "success") {
-    const next = applySignupSuccess(
-      { handledAttempt, dismissedAttempt, email, password },
-      state,
-    );
-    showingSuccess = intent === "signup" && next.showBanner;
-    if (handledAttempt !== next.handledAttempt) {
-      setHandledAttempt(next.handledAttempt);
-      setDismissedAttempt(next.dismissedAttempt);
-      setEmail(next.email);
-      setPassword(next.password);
-    }
-  }
+    try {
+      const supabase = createClient();
+      const redirectTo = oauthCallbackUrl(window.location.origin, nextPath);
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: { redirectTo },
+      });
 
-  const dismissSuccess = () => {
-    if (state.status === "success") {
-      setDismissedAttempt(state.attempt);
+      if (oauthError) {
+        setPending(false);
+        setClientError(OAUTH_FAILED_MESSAGE);
+      }
+    } catch {
+      setPending(false);
+      setClientError(OAUTH_FAILED_MESSAGE);
     }
   };
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <div className="flex items-baseline gap-5 border-b border-rule pb-3">
-        <ModeButton
-          active={intent === "signin"}
-          disabled={pending}
-          onClick={() => setIntent("signin")}
+    <div>
+      {message ? (
+        <p
+          className="mb-4 border-l-2 border-accent bg-background/60 px-3 py-2 text-sm text-foreground"
+          role="alert"
         >
-          Sign in
-        </ModeButton>
-        <ModeButton
-          active={intent === "signup"}
+          {message}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-2.5">
+        <button
+          type="button"
+          onClick={continueWithGitHub}
           disabled={pending}
-          onClick={() => setIntent("signup")}
+          aria-busy={pending}
+          className="flex w-full items-center justify-center gap-2.5 rounded-sm bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Create account
-        </ModeButton>
+          <GitHubMark />
+          {pending ? "Redirecting to GitHub…" : "Continue with GitHub"}
+        </button>
       </div>
 
-      <form
-        action={formAction}
-        className="flex flex-col gap-5"
-        aria-busy={pending}
-        noValidate
-      >
-        <input type="hidden" name="intent" value={intent} />
-        {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
-
-        <div className="flex flex-col gap-2">
-          <label className="text-sm text-muted" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            placeholder="you@example.com"
-            required
-            value={email}
-            onChange={(event) => {
-              dismissSuccess();
-              setEmail(event.target.value);
-            }}
-            readOnly={pending}
-            className={fieldClass}
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className="text-sm text-muted" htmlFor="password">
-            Password
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={intent === "signup" ? "new-password" : "current-password"}
-            placeholder="••••••••"
-            required
-            minLength={intent === "signup" ? 6 : undefined}
-            value={password}
-            onChange={(event) => {
-              dismissSuccess();
-              setPassword(event.target.value);
-            }}
-            readOnly={pending}
-            className={fieldClass}
-          />
-          {intent === "signup" ? (
-            <p className="text-[11px] tracking-[0.08em] uppercase text-muted">
-              At least 6 characters
-            </p>
-          ) : null}
-        </div>
-
-        <button
-          type="submit"
-          disabled={pending}
-          className="self-start text-base text-accent underline-offset-4 hover:underline disabled:opacity-60"
-        >
-          {pending ? pendingSubmitLabel(intent) : idleSubmitLabel(intent)}
-        </button>
-
-        {showingError && state.status === "error" ? (
-          <p className="text-sm leading-6 text-accent" role="alert">
-            {state.message}
-          </p>
-        ) : null}
-        {showingSuccess && state.status === "success" ? (
-          <p className="border-t border-rule pt-4 text-sm leading-6 text-foreground" role="status">
-            {state.message}
-          </p>
-        ) : null}
-      </form>
+      <p className="mt-4 text-xs leading-relaxed text-muted">
+        No password needed — your account is created automatically on first
+        sign-in.
+      </p>
     </div>
   );
 }
 
-function ModeButton({
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  children: string;
-}) {
+function GitHubMark() {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active}
-      className={[
-        "font-serif text-lg underline-offset-4 disabled:opacity-60",
-        active ? "text-foreground underline" : "text-muted hover:text-foreground hover:underline",
-      ].join(" ")}
+    <svg
+      viewBox="0 0 16 16"
+      className="h-4 w-4 shrink-0"
+      aria-hidden="true"
+      fill="currentColor"
     >
-      {children}
-    </button>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+    </svg>
   );
 }
